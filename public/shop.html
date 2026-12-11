@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Han's 3D Print Shop</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🖨️</text></svg>">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="shop.css">
+</head>
+<body>
+  <header>
+    <h1>🖨️ Han's 3D Print Shop</h1>
+    <p class="tagline">Pick a toy, pick a color, and Han will print it for you!</p>
+    <p><a class="back" href="/">← Back to Han's home page</a></p>
+  </header>
+
+  <main class="shop">
+    <!-- Step 0: shop closed -->
+    <section class="card step" id="closed" hidden>
+      <h2>😴 The shop is closed right now</h2>
+      <p>Check back later!</p>
+    </section>
+
+    <!-- Step 1: class code -->
+    <section class="card step" id="step-code" hidden>
+      <h2>🔑 Enter the class code</h2>
+      <p>Only Han's classmates can order. Ask Han for the secret code!</p>
+      <form id="code-form" class="row">
+        <input id="code-input" autocomplete="off" placeholder="Class code" aria-label="Class code" required>
+        <button type="submit">Unlock the shop</button>
+      </form>
+      <p class="error" id="code-error"></p>
+    </section>
+
+    <!-- Step 2: pick -->
+    <section class="card step" id="step-pick" hidden>
+      <h2>1️⃣ Pick a toy</h2>
+      <div class="choices toys" id="toys"></div>
+
+      <h2>2️⃣ Pick a color</h2>
+      <div class="choices colors" id="colors"></div>
+
+      <h2>3️⃣ Pick your pickup animal</h2>
+      <p class="hint">Han will use this animal and your order code to know the toy is yours. No names needed!</p>
+      <div class="choices icons" id="icons"></div>
+
+      <button id="to-checkout" disabled>Go to checkout →</button>
+    </section>
+
+    <!-- Step 3: pretend checkout -->
+    <section class="card step" id="step-pay" hidden>
+      <h2>🪙 Pretend checkout</h2>
+      <div class="pretend-banner">This is <b>pretend money</b>. Nobody pays anything real!</div>
+      <div class="summary" id="summary"></div>
+      <div class="row">
+        <button class="secondary" id="back-to-pick">← Change my pick</button>
+        <button id="pay">Pay with pretend coins 🪙</button>
+      </div>
+      <p class="error" id="pay-error"></p>
+    </section>
+
+    <!-- Step 4: done -->
+    <section class="card step" id="step-done" hidden>
+      <h2>🎉 Order sent!</h2>
+      <p>Your order code is:</p>
+      <p class="big-code" id="done-code"></p>
+      <p id="done-text"></p>
+      <p class="hint">A grown-up checks every order first, then Han prints it at night. Remember your code!</p>
+      <button id="another">Order something else</button>
+    </section>
+
+    <!-- Always: check an order -->
+    <section class="card" id="check">
+      <h2>🔎 Check my order</h2>
+      <form id="check-form" class="row">
+        <input id="check-input" maxlength="5" autocomplete="off" placeholder="Order code" aria-label="Order code" required>
+        <button type="submit">Check</button>
+      </form>
+      <div id="check-result"></div>
+      <div id="my-orders"></div>
+    </section>
+  </main>
+
+  <footer><p>Made by Han · Every order is checked by a grown-up 👍</p></footer>
+  <script src="shop.js"></script>
+</body>
+</html>
