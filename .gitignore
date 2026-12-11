@@ -6,3 +6,4 @@ shop-secrets.txt
 .DS_Store
 *.log
 .env.*
+!.dev.vars.example

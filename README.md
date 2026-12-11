@@ -1,0 +1,100 @@
+# han-site
+
+Han's personal website and 3D print shop, live at **[hanbdai.com](https://hanbdai.com)**.
+
+It runs entirely on Cloudflare's **free plan**: static pages are served from Workers static assets, a small Worker handles the shop's API, and orders are stored in a D1 database.
+
+## What's here
+
+| Page | What it does |
+| --- | --- |
+| `/` | Han's homepage |
+| `/shop` | Classmates order a 3D printed toy |
+| `/admin` | Grown-up page to approve orders and see tonight's print batch (password protected) |
+
+### How an order works
+
+1. A classmate enters the **class code** (Han shares it in person).
+2. They pick a toy, a color, and a "pickup animal". Everything is picked from preset lists, so **no names, emails, or other personal info are collected**.
+3. They check out with **pretend coins**. No real money changes hands yet.
+4. They get a 5-character **order code** to check the order's status later.
+5. A parent **approves or declines** the order at `/admin`. Nothing is ever printed automatically.
+6. Approved orders join a queue. The first `NIGHTLY_PRINT_LIMIT` of them make up **tonight's print batch**.
+
+Order statuses: `requested` → `approved` → `printed` → `delivered` (or `declined`).
+
+### Safety and limits
+
+- Built for a 9-year-old and his classmates: no ads, no tracking, no free-text fields, no public list of who ordered what.
+- The class code keeps random visitors from ordering.
+- `DAILY_ORDER_LIMIT` caps new orders per day, so the print queue can't run away.
+- The admin page uses HTTP Basic auth against the `ADMIN_PASSWORD` secret, compared in constant time.
+
+## Project layout
+
+```
+public/              Static files served as-is (homepage, shop page, styles, scripts)
+  index.html           Homepage
+  shop.html/.js/.css   Shop front end
+  404.html             "Aliens took this page"
+src/
+  index.js             Worker: /api/* and /admin
+  catalog.js           ✏️ The shop menu: toys, prices, colors, pickup animals
+  admin.html           Grown-up desk (bundled into the Worker, never public)
+migrations/          D1 database schema
+wrangler.jsonc       Cloudflare config: domain, database, settings
+```
+
+## Development
+
+Requirements: Node.js 20+ and a Cloudflare account with access to the `han-site` Worker.
+
+> **Note:** Wrangler is pinned to `4.86.0` because newer versions need Node 22.
+> If you upgrade Node to 22+, you can upgrade Wrangler and raise `compatibility_date` in `wrangler.jsonc`.
+
+```bash
+npm install
+cp .dev.vars.example .dev.vars                     # local-only test secrets
+npx wrangler d1 migrations apply han-shop --local  # set up the local database
+npm run dev                                        # http://localhost:8787
+```
+
+Locally, the class code and admin password are whatever you put in `.dev.vars`.
+
+## Deploying
+
+```bash
+npx wrangler login                                  # once per computer
+npx wrangler d1 migrations apply han-shop --remote  # only when migrations/ changes
+npm run deploy
+```
+
+## Settings
+
+Plain settings live in `vars` in `wrangler.jsonc`:
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `TIMEZONE` | `America/New_York` | When "today" starts for the daily limit |
+| `DAILY_ORDER_LIMIT` | `10` | Max new orders per day |
+| `NIGHTLY_PRINT_LIMIT` | `3` | Approved orders in one night's print batch |
+
+Secrets are stored in Cloudflare, **never in this repo**:
+
+| Secret | Meaning |
+| --- | --- |
+| `CLASS_CODE` | Code classmates need to order. If unset, the shop shows as closed. |
+| `ADMIN_PASSWORD` | Password for `/admin` |
+
+To set or change one: `npx wrangler secret put CLASS_CODE` (it asks for the value).
+
+These files are git-ignored and must never be committed: `.dev.vars`, `.env*`, `shop-secrets.txt`.
+
+## Changing the shop menu
+
+Edit `src/catalog.js`, then `npm run deploy`. Don't change a toy's `id` after people have ordered it. Prices are in cents (`200` = $2.00).
+
+## Roadmap
+
+- [ ] Real ordering and payment (replacing pretend coins)
+- [ ] Connect the home 3D printer to pull tonight's approved batch, with the printer only on during print windows
