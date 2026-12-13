@@ -23,6 +23,15 @@
     .requested { background: #fef3c7; color: #92400e; } .approved { background: #dbeafe; color: #1e40af; }
     .printed { background: #dcfce7; color: #166534; } .delivered { background: #e5e7eb; color: #374151; }
     .declined { background: #fee2e2; color: #991b1b; }
+    .printing { background: #ffedd5; color: #9a3412; }
+    .ticket { border: 2px solid #e5e7eb; border-radius: 12px; padding: .9rem 1rem; margin-bottom: .8rem; }
+    .ticket.is-printing { border-color: #fb923c; background: #fff7ed; }
+    .ticket h3 { margin: 0 0 .5rem; font-size: 1.15rem; }
+    .ticket dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .9rem; margin: 0 0 .7rem; }
+    .ticket dt { color: #6b7280; }
+    .ticket dd { margin: 0; }
+    .ticket ol { margin: 0 0 .7rem; padding-left: 1.3rem; }
+    .warn { color: #b45309; font-weight: 600; }
     button { font: inherit; font-size: .85rem; border: 1px solid #d1d5db; background: white; border-radius: 8px; padding: .25rem .6rem; cursor: pointer; margin-right: .25rem; }
     button.go { background: #4f46e5; color: white; border-color: #4f46e5; }
     .empty { color: #6b7280; font-style: italic; }
@@ -37,7 +46,7 @@
 
     <section>
       <h2>🌙 Tonight's print batch</h2>
-      <p class="note">The first approved orders, up to the nightly limit. Others wait for the next night.</p>
+      <p class="note">What to print tonight, with everything the printer needs. The X2D can't clear its own bed, so it's one print job per night by default.</p>
       <div id="batch"></div>
     </section>
 
@@ -56,35 +65,85 @@
 const money = (c) => "$" + (c / 100).toFixed(2);
 const actions = {
   requested: [["approved", "Approve", true], ["declined", "Decline"]],
-  approved:  [["printed", "Mark printed", true], ["requested", "Un-approve"]],
+  approved:  [["printing", "Start printing", true], ["requested", "Un-approve"]],
+  printing:  [["printed", "Printed!", true], ["approved", "Back to queue"]],
   printed:   [["delivered", "Picked up", true]],
   declined:  [["requested", "Reopen"]],
   delivered: [],
 };
 
-function table(orders, opts = {}) {
-  if (!orders.length) {
-    const p = document.createElement("p"); p.className = "empty"; p.textContent = "Nothing here."; return p;
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+}
+
+function buttons(o) {
+  const box = el("span");
+  for (const [status, label, primary] of actions[o.status] || []) {
+    box.append(el("button", { textContent: label, className: primary ? "go" : "", onclick: () => update(o.code, status) }));
   }
+  return box;
+}
+
+function swatch(o) {
+  const sw = el("span", { className: "swatch" });
+  sw.style.background = o.colorHex;
+  return sw;
+}
+
+function table(orders) {
+  if (!orders.length) return el("p", { className: "empty", textContent: "Nothing here." });
   const t = document.createElement("table");
-  t.innerHTML = "<tr><th>Code</th><th>Toy</th><th>Color</th><th>Pickup animal</th><th>Price</th><th>Print</th><th>Status</th><th></th></tr>";
+  t.innerHTML = "<tr><th>Code</th><th>Toy</th><th>Color</th><th>Pickup animal</th><th>Price</th><th>Status</th><th></th></tr>";
   for (const o of orders) {
     const tr = t.insertRow();
-    const cell = (text) => { const td = tr.insertCell(); td.textContent = text; return td; };
-    const c = cell(""); const code = document.createElement("code"); code.textContent = o.code; c.append(code);
-    cell(o.toy);
-    const col = cell(""); const sw = document.createElement("span"); sw.className = "swatch"; sw.style.background = o.colorHex; col.append(sw, o.color);
-    cell(o.animal);
-    cell(money(o.price) + " (pretend)");
-    cell(o.printMinutes + " min");
-    const st = cell(""); const pill = document.createElement("span"); pill.className = "pill " + o.status; pill.textContent = o.status; st.append(pill);
-    const act = cell("");
-    for (const [status, label, primary] of actions[o.status] || []) {
-      const b = document.createElement("button"); b.textContent = label; if (primary) b.className = "go";
-      b.onclick = () => update(o.code, status);
-      act.append(b);
-    }
+    tr.insertCell().append(el("code", { textContent: o.code }));
+    tr.insertCell().textContent = o.toy;
+    tr.insertCell().append(swatch(o), o.color);
+    tr.insertCell().textContent = o.animal;
+    tr.insertCell().textContent = money(o.price) + " (pretend)";
+    tr.insertCell().append(el("span", { className: "pill " + o.status, textContent: o.status }));
+    tr.insertCell().append(buttons(o));
   }
+  return t;
+}
+
+// Everything needed at the printer for one order.
+function ticket(o) {
+  const t = el("div", { className: "ticket" + (o.status === "printing" ? " is-printing" : "") });
+  t.append(el("h3", {}, el("code", { textContent: o.code }), " · " + o.toy + " for the " + o.animal + " ",
+    el("span", { className: "pill " + o.status, textContent: o.status })));
+
+  const file = o.printFile
+    ? el("code", { textContent: "print-files/" + o.printFile })
+    : el("span", { className: "warn", textContent: "No print file yet! Slice it in Bambu Studio first." });
+  const filament = el("span", {}, swatch(o), `${o.color} ${o.material || ""} `,
+    o.amsSlot ? el("b", { textContent: "AMS slot " + o.amsSlot })
+              : el("span", { className: "warn", textContent: "not in the AMS: load it first" }));
+  if (!o.colorInStock) filament.append(el("span", { className: "warn", textContent: " (marked out of stock!)" }));
+
+  const dl = el("dl");
+  for (const [k, v] of [
+    ["Print file", file],
+    ["Filament", filament],
+    ["Print time", `about ${o.printMinutes} min`],
+    ["Filament used", o.grams == null ? "?" : `${o.grams} g (real cost about ${money(o.materialCostCents)})`],
+    ["Han charges", money(o.price) + " (pretend coins)"],
+  ]) dl.append(el("dt", { textContent: k }), el("dd", {}, v));
+  t.append(dl);
+
+  if (o.status === "approved") {
+    t.append(el("ol", {},
+      el("li", { textContent: "Bed is clear and clean." }),
+      el("li", { textContent: `${o.color} filament is loaded${o.amsSlot ? " in AMS slot " + o.amsSlot : ""}.` }),
+      el("li", { textContent: o.printFile
+        ? `Open print-files/${o.printFile} in Bambu Studio → Print → pick the X2D and the ${o.color} filament.`
+        : "Slice the toy in Bambu Studio for the X2D, then print it from there." }),
+      el("li", { textContent: "Press \"Start printing\" below so the buyer sees it's printing." }),
+    ));
+  }
+  t.append(buttons(o));
   return t;
 }
 
@@ -99,10 +158,11 @@ async function update(code, status) {
 async function load() {
   const r = await fetch("/api/admin/orders", { cache: "no-store" });
   const d = await r.json();
+  const printing = d.orders.filter(o => o.status === "printing");
   const approved = d.orders.filter(o => o.status === "approved")
     .sort((a, b) => (a.approvedAt || "").localeCompare(b.approvedAt || ""));
-  const batch = approved.slice(0, d.nightlyPrintLimit);
-  const minutes = batch.reduce((s, o) => s + o.printMinutes, 0);
+  const tonight = [...printing, ...approved.slice(0, Math.max(0, d.nightlyPrintLimit - printing.length))];
+  const minutes = tonight.reduce((s, o) => s + o.printMinutes, 0);
 
   const stats = document.getElementById("stats"); stats.replaceChildren();
   for (const [label, val] of [
@@ -110,14 +170,13 @@ async function load() {
     ["Waiting for OK", d.orders.filter(o => o.status === "requested").length],
     ["Approved queue", approved.length],
     ["Tonight's print time", minutes + " min"],
-  ]) {
-    const s = document.createElement("div"); s.className = "stat";
-    const b = document.createElement("b"); b.textContent = val; s.append(b, label); stats.append(s);
-  }
-  const batchCodes = new Set(batch.map(o => o.code));
-  document.getElementById("batch").replaceChildren(table(batch));
+  ]) stats.append(el("div", { className: "stat" }, el("b", { textContent: val }), label));
+
+  const shown = new Set(tonight.map(o => o.code));
+  const batch = document.getElementById("batch");
+  batch.replaceChildren(...(tonight.length ? tonight.map(ticket) : [el("p", { className: "empty", textContent: "Nothing to print tonight." })]));
   document.getElementById("requested").replaceChildren(table(d.orders.filter(o => o.status === "requested")));
-  document.getElementById("rest").replaceChildren(table(d.orders.filter(o => o.status !== "requested" && !batchCodes.has(o.code))));
+  document.getElementById("rest").replaceChildren(table(d.orders.filter(o => o.status !== "requested" && !shown.has(o.code))));
 }
 load();
 </script>

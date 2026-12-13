@@ -15,13 +15,26 @@ It runs entirely on Cloudflare's **free plan**: static pages are served from Wor
 ### How an order works
 
 1. A classmate enters the **class code** (Han shares it in person).
-2. They pick a toy, a color, and a "pickup animal". Everything is picked from preset lists, so **no names, emails, or other personal info are collected**.
+2. They pick a toy, a color (only colors that toy comes in and that are in stock), and a "pickup animal". Everything is picked from preset lists, so **no names, emails, or other personal info are collected**.
 3. They check out with **pretend coins**. No real money changes hands yet.
 4. They get a 5-character **order code** to check the order's status later.
 5. A parent **approves or declines** the order at `/admin`. Nothing is ever printed automatically.
-6. Approved orders join a queue. The first `NIGHTLY_PRINT_LIMIT` of them make up **tonight's print batch**.
+6. Approved orders join a queue. The first `NIGHTLY_PRINT_LIMIT` of them make up **tonight's print batch**, shown at `/admin` as **print tickets**.
+7. At the printer, a grown-up follows the ticket and prints from Bambu Studio, then marks the order **printing** and **printed**.
 
-Order statuses: `requested` → `approved` → `printed` → `delivered` (or `declined`).
+Order statuses: `requested` → `approved` → `printing` → `printed` → `delivered` (or `declined`).
+
+### Printing on the Bambu Lab X2D
+
+Printing is done by a person, on purpose: the printer is never started by the website.
+Each print ticket shows everything needed at the printer:
+
+- **Print file**: the toy's pre-sliced `.gcode.3mf` in `print-files/` (see `print-files/README.md`)
+- **Filament**: color, material, and AMS slot (or a warning to load it first)
+- **Print time and filament used**, from the slicer, plus the real material cost
+- **A checklist**: bed clear, filament loaded, open the file in Bambu Studio → Print → pick the X2D
+
+The X2D can't clear its own bed, so the default is **one print job per night**.
 
 ### Safety and limits
 
@@ -39,9 +52,10 @@ public/              Static files served as-is (homepage, shop page, styles, scr
   404.html             "Aliens took this page"
 src/
   index.js             Worker: /api/* and /admin
-  catalog.js           ✏️ The shop menu: toys, prices, colors, pickup animals
+  catalog.js           ✏️ The shop menu: toys, prices, print files, filament colors and stock
   admin.html           Grown-up desk (bundled into the Worker, never public)
 migrations/          D1 database schema
+print-files/         Pre-sliced X2D print files for each toy (never deployed)
 wrangler.jsonc       Cloudflare config: domain, database, settings
 ```
 
@@ -77,7 +91,7 @@ Plain settings live in `vars` in `wrangler.jsonc`:
 | --- | --- | --- |
 | `TIMEZONE` | `America/New_York` | When "today" starts for the daily limit |
 | `DAILY_ORDER_LIMIT` | `10` | Max new orders per day |
-| `NIGHTLY_PRINT_LIMIT` | `3` | Approved orders in one night's print batch |
+| `NIGHTLY_PRINT_LIMIT` | `1` | Print jobs per night (the X2D can't clear its own bed) |
 
 Secrets are stored in Cloudflare, **never in this repo**:
 
@@ -94,7 +108,12 @@ These files are git-ignored and must never be committed: `.dev.vars`, `.env*`, `
 
 Edit `src/catalog.js`, then `npm run deploy`. Don't change a toy's `id` after people have ordered it. Prices are in cents (`200` = $2.00).
 
+- **New toy**: slice it for the X2D, save the file in `print-files/`, and add the toy with its `file`, `printMinutes`, `grams`, and `colors`.
+- **Spool ran out**: set that color's `inStock` to `false`. It disappears from the shop.
+- **Loaded a spool in the AMS**: set that color's `amsSlot` (e.g. `"A1"`) so print tickets say where it is.
+
 ## Roadmap
 
 - [ ] Real ordering and payment (replacing pretend coins)
-- [ ] Connect the home 3D printer to pull tonight's approved batch, with the printer only on during print windows
+- [ ] Slice every toy for the X2D and fill in `file`, `printMinutes`, and `grams`
+- [ ] Maybe later: automatic printing (would need the X2D in LAN Only + Developer Mode, e.g. with Bambuddy)

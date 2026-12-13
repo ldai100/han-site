@@ -33,7 +33,7 @@
   "vars": {
     "TIMEZONE": "America/New_York",
     "DAILY_ORDER_LIMIT": "10",   // max new orders per day, so the queue can't explode
-    "NIGHTLY_PRINT_LIMIT": "3"   // how many approved orders make up one night's print batch
+    "NIGHTLY_PRINT_LIMIT": "1"   // print jobs per night: the X2D can't clear its own bed, so one plate per night
   },
 
   "observability": { "enabled": true }

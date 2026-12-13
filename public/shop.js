@@ -4,6 +4,7 @@ const money = (c) => "$" + (c / 100).toFixed(2);
 const STATUS_WORDS = {
   requested: "Waiting for a grown-up to say OK",
   approved: "Approved! In line for the printer 🖨️",
+  printing: "Printing right now! 🔥",
   printed: "Printed! Ready for pickup 🎁",
   delivered: "Picked up. Enjoy! 🎉",
   declined: "Sorry, this one can't be made 😕",
@@ -34,10 +35,12 @@ function makeChoice(container, item, key, inner) {
   b.type = "button";
   b.className = "choice";
   b.setAttribute("aria-pressed", "false");
+  b.dataset.id = item.id;
   b.append(...inner);
   b.onclick = () => {
     pick[key] = item.id;
     for (const other of container.children) other.setAttribute("aria-pressed", String(other === b));
+    if (key === "toyId") showColorsFor(item);
     $("to-checkout").disabled = !(pick.toyId && pick.colorId && pick.iconId);
   };
   container.append(b);
@@ -48,6 +51,18 @@ function span(cls, text) {
   s.className = cls;
   s.textContent = text;
   return s;
+}
+
+// Each toy only comes in some colors (whatever filament Han has for it).
+function showColorsFor(toy) {
+  for (const b of $("colors").children) {
+    const ok = toy.colors.includes(b.dataset.id);
+    b.hidden = !ok;
+    if (!ok && pick.colorId === b.dataset.id) {
+      pick.colorId = null;
+      b.setAttribute("aria-pressed", "false");
+    }
+  }
 }
 
 function buildPickers() {
@@ -61,6 +76,7 @@ function buildPickers() {
     dot.style.background = c.hex;
     makeChoice($("colors"), c, "colorId", [dot, span("name", c.name)]);
   }
+  for (const b of $("colors").children) b.hidden = true; // shown once a toy is picked
   for (const i of catalog.icons) {
     makeChoice($("icons"), i, "iconId", [span("emoji-big", i.emoji), span("name", i.name)]);
   }

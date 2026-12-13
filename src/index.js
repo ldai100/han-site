@@ -1,8 +1,8 @@
 // Han's shop server. Everything that isn't /api/* or /admin is served straight from ./public.
-import { TOYS, COLORS, ICONS } from "./catalog.js";
+import { TOYS, COLORS, ICONS, FILAMENT_CENTS_PER_KG, colorsFor } from "./catalog.js";
 import ADMIN_HTML from "./admin.html";
 
-const STATUSES = ["requested", "approved", "declined", "printed", "delivered"];
+const STATUSES = ["requested", "approved", "declined", "printing", "printed", "delivered"];
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L mix-ups
 
 const json = (data, status = 200) =>
@@ -39,7 +39,13 @@ export default {
 
       // ----- public shop API -----
       if (path === "/api/catalog" && method === "GET") {
-        return json({ toys: TOYS, colors: COLORS, icons: ICONS, shopOpen: Boolean(env.CLASS_CODE) });
+        // Only offer toys and colors that can actually be printed right now.
+        const toys = TOYS.map((t) => ({
+          id: t.id, name: t.name, emoji: t.emoji, price: t.price, about: t.about,
+          colors: colorsFor(t).map((c) => c.id),
+        })).filter((t) => t.colors.length);
+        const colors = COLORS.filter((c) => c.inStock).map(({ id, name, hex }) => ({ id, name, hex }));
+        return json({ toys, colors, icons: ICONS, shopOpen: Boolean(env.CLASS_CODE) });
       }
       if (path === "/api/class-code" && method === "POST") {
         const { classCode } = await readJson(request);
@@ -102,7 +108,7 @@ async function isGrownUp(request, env) {
   return crypto.subtle.timingSafeEqual(a, b);
 }
 
-function describe(row) {
+function describe(row, { admin = false } = {}) {
   const toy = TOYS.find((t) => t.id === row.toy_id);
   const color = COLORS.find((c) => c.id === row.color_id);
   const icon = ICONS.find((i) => i.id === row.icon_id);
@@ -118,6 +124,20 @@ function describe(row) {
     status: row.status,
     createdAt: row.created_at,
     approvedAt: row.approved_at,
+    ...(admin ? printTicket(toy, color) : {}),
+  };
+}
+
+// Everything the grown-up needs at the printer for this order.
+function printTicket(toy, color) {
+  const grams = toy ? toy.grams : null;
+  return {
+    printFile: toy ? toy.file : null,
+    grams,
+    material: color ? color.material : null,
+    amsSlot: color ? color.amsSlot : null,
+    colorInStock: color ? color.inStock : false,
+    materialCostCents: grams == null ? null : Math.round((grams / 1000) * FILAMENT_CENTS_PER_KG),
   };
 }
 
@@ -134,6 +154,9 @@ async function placeOrder(request, env) {
   const color = COLORS.find((c) => c.id === body.colorId);
   const icon = ICONS.find((i) => i.id === body.iconId);
   if (!toy || !color || !icon) return json({ error: "Please pick a toy, a color, and an animal." }, 400);
+  if (!colorsFor(toy).includes(color)) {
+    return json({ error: `Sorry, the ${toy.name} isn't available in ${color.name} right now. Pick another color!` }, 400);
+  }
   if (body.pretendPaid !== true) return json({ error: "Please finish the pretend checkout first." }, 400);
 
   const day = today(env);
@@ -177,10 +200,10 @@ async function listOrders(env) {
     .bind(today(env))
     .first();
   return json({
-    orders: results.map(describe),
+    orders: results.map((r) => describe(r, { admin: true })),
     todayCount,
     dailyLimit: Number(env.DAILY_ORDER_LIMIT || 10),
-    nightlyPrintLimit: Number(env.NIGHTLY_PRINT_LIMIT || 3),
+    nightlyPrintLimit: Number(env.NIGHTLY_PRINT_LIMIT || 1),
   });
 }
 
