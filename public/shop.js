@@ -41,6 +41,7 @@ function makeChoice(container, item, key, inner) {
     pick[key] = item.id;
     for (const other of container.children) other.setAttribute("aria-pressed", String(other === b));
     if (key === "toyId") showColorsFor(item);
+    if (key === "toyId" || key === "colorId") updatePreview();
     $("to-checkout").disabled = !(pick.toyId && pick.colorId && pick.iconId);
   };
   container.append(b);
@@ -51,6 +52,16 @@ function span(cls, text) {
   s.className = cls;
   s.textContent = text;
   return s;
+}
+
+// Show the picked toy in 3D (preview.js listens for this).
+function updatePreview() {
+  const toy = catalog.toys.find((t) => t.id === pick.toyId);
+  if (!toy) return;
+  const color = catalog.colors.find((c) => c.id === pick.colorId);
+  $("preview-emoji").textContent = toy.emoji;
+  window.lastToyPreview = { model: toy.model, hex: color ? color.hex : "#9ca3af" };
+  document.dispatchEvent(new CustomEvent("toy-preview", { detail: window.lastToyPreview }));
 }
 
 // Each toy only comes in some colors (whatever filament Han has for it).

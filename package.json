@@ -3,9 +3,12 @@
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "vendor": "mkdir -p public/vendor && cp node_modules/three/build/three.module.min.js node_modules/three/examples/jsm/loaders/STLLoader.js node_modules/three/examples/jsm/controls/OrbitControls.js node_modules/three/LICENSE public/vendor/",
+    "models": "node scripts/make-models.mjs"
   },
   "devDependencies": {
+    "three": "^0.170.0",
     "wrangler": "^4.86.0"
   }
 }

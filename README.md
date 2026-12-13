@@ -15,7 +15,7 @@ It runs entirely on Cloudflare's **free plan**: static pages are served from Wor
 ### How an order works
 
 1. A classmate enters the **class code** (Han shares it in person).
-2. They pick a toy, a color (only colors that toy comes in and that are in stock), and a "pickup animal". Everything is picked from preset lists, so **no names, emails, or other personal info are collected**.
+2. They pick a toy and see it as a **3D model they can spin**, shown in the color they pick (only colors that toy comes in and that are in stock), with its real size. Then they pick a "pickup animal". Everything is picked from preset lists, so **no names, emails, or other personal info are collected**.
 3. They check out with **pretend coins**. No real money changes hands yet.
 4. They get a 5-character **order code** to check the order's status later.
 5. A parent **approves or declines** the order at `/admin`. Nothing is ever printed automatically.
@@ -49,6 +49,9 @@ The X2D can't clear its own bed, so the default is **one print job per night**.
 public/              Static files served as-is (homepage, shop page, styles, scripts)
   index.html           Homepage
   shop.html/.js/.css   Shop front end
+  preview.js           3D toy preview (three.js)
+  models/              ✏️ 3D models (.stl) shown in the shop and used for slicing
+  vendor/              three.js, copied in by `npm run vendor` (MIT license; no outside servers)
   404.html             "Aliens took this page"
 src/
   index.js             Worker: /api/* and /admin
@@ -56,6 +59,7 @@ src/
   admin.html           Grown-up desk (bundled into the Worker, never public)
 migrations/          D1 database schema
 print-files/         Pre-sliced X2D print files for each toy (never deployed)
+scripts/make-models.mjs  Generates the simple starter models (`npm run models`)
 wrangler.jsonc       Cloudflare config: domain, database, settings
 ```
 
@@ -108,12 +112,16 @@ These files are git-ignored and must never be committed: `.dev.vars`, `.env*`, `
 
 Edit `src/catalog.js`, then `npm run deploy`. Don't change a toy's `id` after people have ordered it. Prices are in cents (`200` = $2.00).
 
-- **New toy**: slice it for the X2D, save the file in `print-files/`, and add the toy with its `file`, `printMinutes`, `grams`, and `colors`.
+- **New toy**: put its 3D model in `public/models/` (STL, in millimeters), slice it for the X2D, save the print file in `print-files/`, and add the toy with its `model`, `file`, `printMinutes`, `grams`, and `colors`.
+- **Where models come from**: Han can design them (e.g. in Tinkercad, free) or download them. Many downloaded models (e.g. from MakerWorld or Printables) don't allow selling prints. Check the license says commercial use is OK before charging for one.
+- Model files in `public/models/` can be downloaded by anyone who visits the site.
 - **Spool ran out**: set that color's `inStock` to `false`. It disappears from the shop.
 - **Loaded a spool in the AMS**: set that color's `amsSlot` (e.g. `"A1"`) so print tickets say where it is.
 
 ## Roadmap
 
 - [ ] Real ordering and payment (replacing pretend coins)
+- [ ] 3D models for the Mini Dino, Rocket Ship, and Wiggly Octopus
 - [ ] Slice every toy for the X2D and fill in `file`, `printMinutes`, and `grams`
+- [ ] Real photos of finished prints next to the 3D preview
 - [ ] Maybe later: automatic printing (would need the X2D in LAN Only + Developer Mode, e.g. with Bambuddy)

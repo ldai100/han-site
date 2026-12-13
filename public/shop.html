@@ -7,6 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🖨️</text></svg>">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="shop.css">
+  <script type="importmap">{ "imports": { "three": "/vendor/three.module.min.js" } }</script>
 </head>
 <body>
   <header>
@@ -37,6 +38,12 @@
     <section class="card step" id="step-pick" hidden>
       <h2>1️⃣ Pick a toy</h2>
       <div class="choices toys" id="toys"></div>
+
+      <div class="preview" id="preview" hidden>
+        <div class="preview-canvas" id="preview-canvas"></div>
+        <div class="preview-fallback" id="preview-fallback" hidden><span id="preview-emoji"></span></div>
+        <p class="preview-size"><span id="preview-size"></span><span class="preview-tip"> · Drag to spin it!</span></p>
+      </div>
 
       <h2>2️⃣ Pick a color</h2>
       <p class="hint">Pick a toy first to see which colors it comes in.</p>
@@ -85,5 +92,6 @@
 
   <footer><p>Made by Han · Every order is checked by a grown-up 👍</p></footer>
   <script src="shop.js"></script>
+  <script type="module" src="preview.js"></script>
 </body>
 </html>

@@ -41,7 +41,7 @@ export default {
       if (path === "/api/catalog" && method === "GET") {
         // Only offer toys and colors that can actually be printed right now.
         const toys = TOYS.map((t) => ({
-          id: t.id, name: t.name, emoji: t.emoji, price: t.price, about: t.about,
+          id: t.id, name: t.name, emoji: t.emoji, price: t.price, about: t.about, model: t.model,
           colors: colorsFor(t).map((c) => c.id),
         })).filter((t) => t.colors.length);
         const colors = COLORS.filter((c) => c.inStock).map(({ id, name, hex }) => ({ id, name, hex }));

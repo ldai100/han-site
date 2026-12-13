@@ -2,6 +2,7 @@
 //
 // TOYS
 // - id:           a short name with no spaces (never change it after people have ordered)
+// - model:        the 3D model shown in the shop (an .stl in public/models/). null = shows the emoji.
 // - price:        in cents (200 = $2.00) — pretend coins for now
 // - file:         the sliced print file in print-files/, made in Bambu Studio for the X2D
 //                 (File → Export → Export plate sliced file). null = not sliced yet.
@@ -10,15 +11,15 @@
 // - colors:       which colors this toy can be printed in (ids from COLORS below)
 export const TOYS = [
   { id: "dino",    name: "Mini Dino",      emoji: "🦖", price: 200, about: "A tiny dinosaur buddy for your desk.",
-    file: null, printMinutes: 45, grams: 12, colors: ["red", "blue", "green", "purple"] },
+    model: null, file: null, printMinutes: 45, grams: 12, colors: ["red", "blue", "green", "purple"] },
   { id: "rocket",  name: "Rocket Ship",    emoji: "🚀", price: 200, about: "Ready for launch!",
-    file: null, printMinutes: 40, grams: 10, colors: ["red", "blue", "white", "black"] },
+    model: null, file: null, printMinutes: 40, grams: 10, colors: ["red", "blue", "white", "black"] },
   { id: "octopus", name: "Wiggly Octopus", emoji: "🐙", price: 300, about: "Its legs wiggle and bend.",
-    file: null, printMinutes: 70, grams: 18, colors: ["purple", "blue", "green", "yellow"] },
+    model: null, file: null, printMinutes: 70, grams: 18, colors: ["purple", "blue", "green", "yellow"] },
   { id: "star",    name: "Star Keychain",  emoji: "⭐", price: 100, about: "Clip it on your backpack.",
-    file: null, printMinutes: 20, grams: 4,  colors: ["yellow", "red", "blue", "white"] },
+    model: "/models/star.stl", file: null, printMinutes: 20, grams: 4, colors: ["yellow", "red", "blue", "white"] },
   { id: "spinner", name: "Spinner Ring",   emoji: "🌀", price: 200, about: "Spin it, spin it, spin it.",
-    file: null, printMinutes: 35, grams: 8,  colors: ["red", "blue", "green", "yellow", "purple", "black"] },
+    model: "/models/spinner.stl", file: null, printMinutes: 35, grams: 8, colors: ["red", "blue", "green", "yellow", "purple", "black"] },
 ];
 
 // COLORS = the filament spools you own.
