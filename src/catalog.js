@@ -16,32 +16,31 @@
 // - grams:        the filament weight Bambu Studio shows after slicing
 // - colors:       which colors this toy can be printed in (ids from COLORS below)
 export const TOYS = [
-  // ---- Popular toys from MakerWorld (Bambu Lab's model site) ----
-  // Their licenses don't allow sharing the model files, so `model` and `file` live in
-  // public/print-files/ (grown-ups only, never committed) and the shop shows pictures instead.
-  // They're NON-COMMERCIAL: fine while the shop uses pretend coins. Buy a commercial license
-  // (or remove the toy) before charging real money.
-  { id: "cat", name: "Flexi Holding Cat", emoji: "🐱", price: 200, about: "A bendy cat that holds on to things.",
-    model: null, file: null, pictures: true, printMinutes: null, grams: null,
-    colors: ["black", "white", "yellow", "purple", "blue"],
-    source: { site: "MakerWorld", url: "https://makerworld.com/en/models/584640", designer: "3D_Flexseeds",
-              license: "CC BY-NC-ND 4.0", commercialUse: false },
-    settings: { notes: "Print-in-place: don't move the joints apart. Break it loose gently after printing." } },
-  { id: "dragon", name: "Mini Flexi Dragon", emoji: "🐉", price: 200, about: "A wiggly dragon that bends in every joint.",
-    model: null, file: null, pictures: true, printMinutes: null, grams: null,
-    colors: ["green", "red", "purple", "blue", "black"],
-    source: { site: "MakerWorld", url: "https://makerworld.com/en/models/1244440", designer: "?", license: "?", commercialUse: false },
-    settings: { notes: "Print-in-place: don't move the joints apart. Break it loose gently after printing." } },
-  { id: "fox", name: "Mini Flexi Arctic Fox", emoji: "🦊", price: 200, about: "A tiny bendy fox.",
-    model: null, file: null, pictures: true, printMinutes: null, grams: null,
-    colors: ["white", "black", "yellow", "red"],
-    source: { site: "MakerWorld", url: "https://makerworld.com/en/models/1305757", designer: "?", license: "?", commercialUse: false },
-    settings: { notes: "Print-in-place: don't move the joints apart. Break it loose gently after printing." } },
-  { id: "fish", name: "Flexi Fish", emoji: "🐟", price: 100, about: "A swishy fish. Quick to print!",
-    model: null, file: null, pictures: true, printMinutes: null, grams: null,
-    colors: ["blue", "yellow", "red", "green", "purple"],
-    source: { site: "MakerWorld", url: "https://makerworld.com/en/models/1089249", designer: "?", license: "?", commercialUse: false },
-    settings: { notes: "Print-in-place: don't move the joints apart. Break it loose gently after printing." } },
+  // ---- Han's toy line: our own designs, made by `npm run design` (scripts/design-toys.mjs) ----
+  // Each one is a kind of print kids love most (flexi animals, fidget rings, spinning tops,
+  // block puzzles), designed from scratch, so there's no license to worry about.
+  // printMinutes and grams are the design script's estimates; replace them with
+  // Bambu Studio's numbers after the first real slice.
+  { id: "snake", name: "Flexi Snake", emoji: "🐍", price: 200, about: "11 wiggly pieces, printed already joined together!",
+    model: "/models/snake.stl", file: "snake.3mf", printMinutes: 49, grams: 13,
+    colors: ["green", "yellow", "red", "purple", "blue", "black"],
+    source: { designer: "Han", license: "Han's own design", commercialUse: true },
+    settings: { notes: "Print-in-place: the joints are printed already together. Don't move the pieces apart in the slicer. After printing, gently bend each joint to break it free. The first layer must be clean, so wipe the plate first." } },
+  { id: "rings", name: "Spin Rings", emoji: "🪐", price: 200, about: "Four rings inside each other. Spin them!",
+    model: "/models/rings.stl", file: "rings.3mf", printMinutes: 47, grams: 17,
+    colors: ["blue", "purple", "red", "green", "yellow", "white"],
+    source: { designer: "Han", license: "Han's own design", commercialUse: true },
+    settings: { infill: "20% gyroid", notes: "Print-in-place: the 4 rings print together. After printing, twist each ring gently to break it free. Turn off 'brim' between the rings if Bambu Studio adds one." } },
+  { id: "top", name: "Spinning Top", emoji: "🌪️", price: 100, about: "Twist it and watch it spin.",
+    model: "/models/top.stl", file: "top.3mf", printMinutes: 27, grams: 9,
+    colors: ["red", "blue", "yellow", "green", "purple", "black", "white"],
+    source: { designer: "Han", license: "Han's own design", commercialUse: true },
+    settings: { infill: "40% grid", brim: "On (5 mm): the handle is small on the bed", notes: "Printed upside down: handle on the plate, point up. No supports needed (45° flare)." } },
+  { id: "cube", name: "Brain Cube", emoji: "🧊", price: 300, about: "7 puzzle pieces. Can you make a cube?",
+    model: "/models/cube.stl", file: "cube.3mf", printMinutes: 96, grams: 40,
+    colors: ["red", "blue", "green", "yellow", "purple", "black", "white"],
+    source: { designer: "Han", license: "Han's own design (classic 1933 puzzle shape)", commercialUse: true },
+    settings: { notes: "7 separate pieces on one plate, all flat side down, no supports. Check the pieces slide together after printing (0.15 mm fit gap)." } },
 
   // ---- Made by Han ----
   { id: "star", name: "Star Keychain", emoji: "⭐", price: 100, about: "Clip it on your backpack.",

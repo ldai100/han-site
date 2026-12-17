@@ -7,9 +7,12 @@
     "vendor": "mkdir -p public/vendor && cp node_modules/three/build/three.module.min.js node_modules/three/examples/jsm/loaders/STLLoader.js node_modules/three/examples/jsm/controls/OrbitControls.js node_modules/three/LICENSE public/vendor/",
     "models": "node scripts/make-models.mjs",
     "pictures": "node --experimental-websocket scripts/render-pictures.mjs",
-    "import-model": "python3 scripts/model_from_3mf.py"
+    "import-model": "python3 scripts/model_from_3mf.py",
+    "design": "node scripts/design-toys.mjs",
+    "import-toys": "for t in snake rings top cube; do python3 -I scripts/model_from_3mf.py incoming/$t.3mf public/models/$t.stl && cp incoming/$t.3mf public/print-files/$t.3mf; done"
   },
   "devDependencies": {
+    "manifold-3d": "^4.0.0",
     "three": "^0.170.0",
     "wrangler": "^4.86.0"
   },
