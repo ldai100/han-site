@@ -94,6 +94,15 @@ function el(tag, props = {}, ...kids) {
   return e;
 }
 const fileBase = (o) => `${o.code}-${o.spec?.toy?.id || "toy"}`;
+// A sliced file (.gcode.3mf) prints directly; a project (.3mf, e.g. from MakerWorld) is sliced first.
+const isSliced = (path) => /\.gcode\.3mf$/i.test(path || "");
+const printFileName = (o) => `${fileBase(o)}${isSliced(o.spec?.printFile) ? ".gcode.3mf" : ".3mf"}`;
+function licenseLine(src) {
+  if (!src) return "";
+  return src.site
+    ? `${src.designer} on ${src.site} (${src.url}), ${src.license}${src.commercialUse ? "" : ", NON-COMMERCIAL: OK while prices are pretend; buy a commercial license before charging real money"}`
+    : `${src.designer} (${src.license})`;
+}
 
 // ---------- order picture ----------
 
@@ -176,14 +185,15 @@ function ticketText(o, names) {
     `Color:          ${f.color} ${f.material} (${f.hex}), ${slot}`,
     `Pickup animal:  ${o.animal}`,
     `Price:          ${money(o.price)} (pretend coins)`,
-    `Estimate:       about ${s.printMinutes} min, ${s.grams} g of filament`,
+    `Estimate:       about ${s.printMinutes ?? "?"} min, ${s.grams ?? "?"} g of filament`,
+    s.source ? `Design:         ${licenseLine(s.source)}` : null,
     "",
     "FILES IN THIS PACKAGE",
     `  ${names.picture.padEnd(28)} what the finished toy should look like`,
     `  ${names.model.padEnd(28)} the 3D model`,
     names.printFile
-      ? `  ${names.printFile.padEnd(28)} sliced print file, ready for the X2D`
-      : "  (no sliced print file yet: slice the 3D model with the settings below)",
+      ? `  ${names.printFile.padEnd(28)} ${isSliced(s.printFile) ? "sliced print file, ready for the X2D" : "Bambu Studio project with the designer's print settings"}`
+      : "  (no print file yet: slice the 3D model with the settings below)",
     `  ${names.json.padEnd(28)} the same details, for computers`,
     "",
     "BAMBU STUDIO SETTINGS",
@@ -201,9 +211,11 @@ function ticketText(o, names) {
     "STEPS",
     "  1. Check the print bed is clear and clean.",
     `  2. Make sure ${f.color} ${f.material} is loaded${f.amsSlot ? ` in AMS slot ${f.amsSlot}` : " (it's not in the AMS yet)"}.`,
-    names.printFile
+    names.printFile && isSliced(s.printFile)
       ? `  3. Open ${names.printFile} in Bambu Studio, then Print and pick the X2D.`
-      : `  3. Open ${names.model} in Bambu Studio, choose the settings above, Slice, then Print and pick the X2D.`,
+      : names.printFile
+        ? `  3. Open ${names.printFile} in Bambu Studio. Pick the X2D as the printer (keep the designer's settings), set the filament to ${f.color} ${f.material}, Slice, then Print.`
+        : `  3. Open ${names.model} in Bambu Studio, choose the settings above, Slice, then Print and pick the X2D.`,
     `  4. Map the filament to ${f.color} if Bambu Studio asks.`,
     "  5. On the admin page, press \"Start printing\". When it's done, press \"Printed!\".",
     `  6. Compare the toy with ${names.picture}.`,
@@ -221,7 +233,7 @@ async function downloadPackage(o, button) {
     const names = {
       picture: `${o.code}-picture.png`,
       model: `${base}.stl`,
-      printFile: s.printFile ? `${base}.gcode.3mf` : null,
+      printFile: s.printFile ? printFileName(o) : null,
       json: `${o.code}-order.json`,
     };
     const bytes = async (url) => {
@@ -315,12 +327,15 @@ function ticket(o) {
                 : el("span", { className: "warn", textContent: "not in the AMS: load it first" }))],
     ["3D model", s?.model ? el("a", { href: s.model, download: `${fileBase(o)}.stl`, textContent: `${fileBase(o)}.stl` })
                           : el("span", { className: "warn", textContent: "none yet" })],
-    ["Print file", s?.printFile ? el("a", { href: s.printFile, download: `${fileBase(o)}.gcode.3mf`, textContent: `${fileBase(o)}.gcode.3mf` })
+    ["Print file", s?.printFile ? el("span", {}, el("a", { href: s.printFile, download: printFileName(o), textContent: printFileName(o) }),
+                                    isSliced(s.printFile) ? " (sliced, ready to print)" : " (Bambu Studio project: open, slice, print)")
                                 : el("span", { className: "note", textContent: "not sliced yet: slice the 3D model with the settings below" })],
+    s?.source ? ["Design", el("span", {}, licenseLine(s.source).replace(/, NON-COMMERCIAL.*$/, " "),
+                   s.source.commercialUse === false ? el("span", { className: "warn", textContent: "non-commercial: no real money" }) : "")] : null,
     ["Printer", `${st.printer || "?"}, ${st.nozzle || ""}`],
     ["Settings", `${st.plate || ""} · ${st.process || ""} · ${st.walls} walls · ${st.infill} infill · supports ${st.supports} · brim ${st.brim}`],
     st.notes ? ["Notes", st.notes] : null,
-    ["Estimate", `about ${s?.printMinutes ?? o.printMinutes} min, ${s?.grams ?? o.grams} g (real cost about ${money(o.materialCostCents ?? 0)})`],
+    ["Estimate", `about ${s?.printMinutes ?? o.printMinutes ?? "?"} min, ${s?.grams ?? o.grams ?? "?"} g (real cost about ${money(o.materialCostCents ?? 0)})`],
     ["Han charges", money(o.price) + " (pretend coins)"],
   ];
   for (const row of rows.filter(Boolean)) dl.append(el("dt", { textContent: row[0] }), el("dd", {}, row[1]));

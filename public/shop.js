@@ -60,7 +60,10 @@ function updatePreview() {
   if (!toy) return;
   const color = catalog.colors.find((c) => c.id === pick.colorId);
   $("preview-emoji").textContent = toy.emoji;
-  window.lastToyPreview = { model: toy.model, hex: color ? color.hex : "#9ca3af" };
+  window.lastToyPreview = {
+    model: toy.model, hex: color ? color.hex : "#9ca3af",
+    pictures: toy.pictures, colorId: color ? color.id : toy.colors[0], credit: toy.credit,
+  };
   document.dispatchEvent(new CustomEvent("toy-preview", { detail: window.lastToyPreview }));
 }
 
@@ -78,8 +81,11 @@ function showColorsFor(toy) {
 
 function buildPickers() {
   for (const t of catalog.toys) {
+    const face = t.pictures && t.colors.length
+      ? Object.assign(document.createElement("img"), { className: "toy-thumb", src: `${t.pictures}-${t.colors[0]}.png`, alt: "" })
+      : span("emoji-big", t.emoji);
     makeChoice($("toys"), t, "toyId", [
-      span("emoji-big", t.emoji), span("name", t.name), span("small", t.about),
+      face, span("name", t.name), span("small", t.about),
       span("name", t.orderable ? money(t.price) : "Coming soon!"),
     ]);
     if (!t.orderable) $("toys").lastChild.disabled = true; // no 3D model to print from yet
@@ -148,7 +154,10 @@ $("pay").onclick = async () => {
   const toy = catalog.toys.find((t) => t.id === pick.toyId);
   const color = catalog.colors.find((c) => c.id === pick.colorId);
   document.dispatchEvent(new CustomEvent("order-done", {
-    detail: { model: toy.model, hex: color.hex, label: `${o.code} · ${toy.name} · ${color.name}` },
+    detail: {
+      model: toy.model, hex: color.hex, label: `${o.code} · ${toy.name} · ${color.name}`,
+      picture: toy.pictures ? `${toy.pictures}-${color.id}.png` : null,
+    },
   }));
   show("step-done");
   renderMyOrders();

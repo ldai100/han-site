@@ -54,7 +54,13 @@ export default {
       if (path === "/api/catalog" && method === "GET") {
         // Only offer toys and colors that can actually be printed right now.
         const toys = TOYS.map((t) => ({
-          id: t.id, name: t.name, emoji: t.emoji, price: t.price, about: t.about, model: t.model,
+          id: t.id, name: t.name, emoji: t.emoji, price: t.price, about: t.about,
+          // Licensed models stay private: the shop gets pictures instead of the model file.
+          model: t.pictures ? null : t.model,
+          pictures: t.pictures && t.model ? `/toy-pictures/${t.id}` : null,
+          credit: t.source && t.source.site
+            ? { designer: t.source.designer, site: t.source.site, url: t.source.url, license: t.source.license }
+            : t.source ? { designer: t.source.designer } : null,
           orderable: isOrderable(t),
           colors: colorsFor(t).map((c) => c.id),
         })).filter((t) => t.colors.length);
@@ -202,7 +208,7 @@ async function placeOrder(request, env) {
         `INSERT INTO orders (code, toy_id, color_id, icon_id, price_cents, print_minutes, payment, order_day, print_spec)
          VALUES (?, ?, ?, ?, ?, ?, 'pretend', ?, ?)`
       )
-        .bind(code, toy.id, color.id, icon.id, toy.price, toy.printMinutes, day, JSON.stringify(printSpec(toy, color)))
+        .bind(code, toy.id, color.id, icon.id, toy.price, toy.printMinutes ?? 0, day, JSON.stringify(printSpec(toy, color)))
         .run();
       const row = await env.DB.prepare("SELECT * FROM orders WHERE code = ?").bind(code).first();
       return json({ order: describe(row) }, 201);

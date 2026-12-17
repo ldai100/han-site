@@ -5,10 +5,13 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "vendor": "mkdir -p public/vendor && cp node_modules/three/build/three.module.min.js node_modules/three/examples/jsm/loaders/STLLoader.js node_modules/three/examples/jsm/controls/OrbitControls.js node_modules/three/LICENSE public/vendor/",
-    "models": "node scripts/make-models.mjs"
+    "models": "node scripts/make-models.mjs",
+    "pictures": "node --experimental-websocket scripts/render-pictures.mjs",
+    "import-model": "python3 scripts/model_from_3mf.py"
   },
   "devDependencies": {
     "three": "^0.170.0",
     "wrangler": "^4.86.0"
-  }
+  },
+  "type": "module"
 }

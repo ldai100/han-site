@@ -9,21 +9,48 @@
 //                 for the X2D (File → Export → Export plate sliced file). null = not sliced yet;
 //                 the grown-up slices the model at print time using the settings below.
 // - settings:     slicer settings that differ from PRINT_DEFAULTS (below) for this toy
+// - pictures:     true = the shop shows pictures from public/toy-pictures/ (made by `npm run pictures`)
+//                 instead of the spinnable 3D model, because the model file must stay private
+// - source:       who designed it, where it's from, and its license (shown in the shop)
 // - printMinutes: the print time Bambu Studio shows after slicing
 // - grams:        the filament weight Bambu Studio shows after slicing
 // - colors:       which colors this toy can be printed in (ids from COLORS below)
 export const TOYS = [
-  { id: "dino",    name: "Mini Dino",      emoji: "🦖", price: 200, about: "A tiny dinosaur buddy for your desk.",
-    model: null, file: null, printMinutes: 45, grams: 12, colors: ["red", "blue", "green", "purple"] },
-  { id: "rocket",  name: "Rocket Ship",    emoji: "🚀", price: 200, about: "Ready for launch!",
-    model: null, file: null, printMinutes: 40, grams: 10, colors: ["red", "blue", "white", "black"] },
-  { id: "octopus", name: "Wiggly Octopus", emoji: "🐙", price: 300, about: "Its legs wiggle and bend.",
-    model: null, file: null, printMinutes: 70, grams: 18, colors: ["purple", "blue", "green", "yellow"] },
-  { id: "star",    name: "Star Keychain",  emoji: "⭐", price: 100, about: "Clip it on your backpack.",
+  // ---- Popular toys from MakerWorld (Bambu Lab's model site) ----
+  // Their licenses don't allow sharing the model files, so `model` and `file` live in
+  // public/print-files/ (grown-ups only, never committed) and the shop shows pictures instead.
+  // They're NON-COMMERCIAL: fine while the shop uses pretend coins. Buy a commercial license
+  // (or remove the toy) before charging real money.
+  { id: "cat", name: "Flexi Holding Cat", emoji: "🐱", price: 200, about: "A bendy cat that holds on to things.",
+    model: null, file: null, pictures: true, printMinutes: null, grams: null,
+    colors: ["black", "white", "yellow", "purple", "blue"],
+    source: { site: "MakerWorld", url: "https://makerworld.com/en/models/584640", designer: "3D_Flexseeds",
+              license: "CC BY-NC-ND 4.0", commercialUse: false },
+    settings: { notes: "Print-in-place: don't move the joints apart. Break it loose gently after printing." } },
+  { id: "dragon", name: "Mini Flexi Dragon", emoji: "🐉", price: 200, about: "A wiggly dragon that bends in every joint.",
+    model: null, file: null, pictures: true, printMinutes: null, grams: null,
+    colors: ["green", "red", "purple", "blue", "black"],
+    source: { site: "MakerWorld", url: "https://makerworld.com/en/models/1244440", designer: "?", license: "?", commercialUse: false },
+    settings: { notes: "Print-in-place: don't move the joints apart. Break it loose gently after printing." } },
+  { id: "fox", name: "Mini Flexi Arctic Fox", emoji: "🦊", price: 200, about: "A tiny bendy fox.",
+    model: null, file: null, pictures: true, printMinutes: null, grams: null,
+    colors: ["white", "black", "yellow", "red"],
+    source: { site: "MakerWorld", url: "https://makerworld.com/en/models/1305757", designer: "?", license: "?", commercialUse: false },
+    settings: { notes: "Print-in-place: don't move the joints apart. Break it loose gently after printing." } },
+  { id: "fish", name: "Flexi Fish", emoji: "🐟", price: 100, about: "A swishy fish. Quick to print!",
+    model: null, file: null, pictures: true, printMinutes: null, grams: null,
+    colors: ["blue", "yellow", "red", "green", "purple"],
+    source: { site: "MakerWorld", url: "https://makerworld.com/en/models/1089249", designer: "?", license: "?", commercialUse: false },
+    settings: { notes: "Print-in-place: don't move the joints apart. Break it loose gently after printing." } },
+
+  // ---- Made by Han ----
+  { id: "star", name: "Star Keychain", emoji: "⭐", price: 100, about: "Clip it on your backpack.",
     model: "/models/star.stl", file: null, printMinutes: 20, grams: 4, colors: ["yellow", "red", "blue", "white"],
+    source: { designer: "Han", license: "Han's own design", commercialUse: true },
     settings: { infill: "20% grid", notes: "Print flat. The key-ring hole needs no supports." } },
-  { id: "spinner", name: "Spinner Ring",   emoji: "🌀", price: 200, about: "Spin it, spin it, spin it.",
+  { id: "spinner", name: "Spinner Ring", emoji: "🌀", price: 200, about: "Spin it, spin it, spin it.",
     model: "/models/spinner.stl", file: null, printMinutes: 35, grams: 8, colors: ["red", "blue", "green", "yellow", "purple", "black"],
+    source: { designer: "Han", license: "Han's own design", commercialUse: true },
     settings: { walls: 4, infill: "25% gyroid", notes: "Print flat. Extra walls make the ring strong to wear." } },
 ];
 
@@ -85,6 +112,7 @@ export function printSpec(toy, color) {
     printMinutes: toy.printMinutes,
     grams: toy.grams,
     filament: { color: color.name, hex: color.hex, material: color.material, amsSlot: color.amsSlot },
+    source: toy.source || null,
     settings: { ...PRINT_DEFAULTS, ...(toy.settings || {}) },
   };
 }

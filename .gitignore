@@ -7,3 +7,8 @@ shop-secrets.txt
 *.log
 .env.*
 !.dev.vars.example
+# Licensed model files are never committed (their licenses forbid sharing the files)
+incoming/
+public/print-files/*
+!public/print-files/README.md
+public/toy-pictures/

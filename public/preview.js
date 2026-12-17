@@ -8,6 +8,20 @@ const box = document.getElementById("preview");
 const canvasBox = document.getElementById("preview-canvas");
 const sizeLine = document.getElementById("preview-size");
 const fallback = document.getElementById("preview-fallback");
+const pictureEl = document.getElementById("preview-img");
+const tip = document.getElementById("preview-tip");
+const creditEl = document.getElementById("preview-credit");
+
+function showCredit(credit) {
+  creditEl.replaceChildren();
+  if (!credit) return;
+  if (credit.site) {
+    const a = Object.assign(document.createElement("a"), { href: credit.url, target: "_blank", rel: "noopener", textContent: credit.site });
+    creditEl.append(`Designed by ${credit.designer} · from `, a, credit.license ? ` · ${credit.license}` : "");
+  } else {
+    creditEl.append(`Designed by ${credit.designer} 🎨`);
+  }
+}
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -38,11 +52,26 @@ function resize() {
 }
 new ResizeObserver(resize).observe(canvasBox);
 
-async function show({ model, hex }) {
+async function show({ model, hex, pictures, colorId, credit }) {
   if (hex) material.color.set(hex);
+  showCredit(credit);
+  box.hidden = false;
+
+  // Toys whose model must stay private: show a picture of it in the picked color.
+  if (pictures) {
+    current = null;
+    canvasBox.hidden = true;
+    fallback.hidden = true;
+    pictureEl.src = `${pictures}-${colorId}.png`;
+    pictureEl.hidden = false;
+    tip.hidden = true;
+    sizeLine.textContent = "Picture of the real 3D model";
+    return;
+  }
+  pictureEl.hidden = true;
+  tip.hidden = false;
   if (model === current) return;
   current = model;
-  box.hidden = false;
 
   if (!model) {
     if (mesh) mesh.visible = false;
@@ -80,9 +109,14 @@ renderer.setAnimationLoop(() => {
 });
 
 // The "Order sent!" screen shows a picture of exactly what was ordered.
-async function showOrderPicture({ model, hex, label }) {
+async function showOrderPicture({ model, hex, label, picture }) {
   const img = document.getElementById("done-picture");
   img.hidden = true;
+  if (picture) {
+    img.src = picture;
+    img.hidden = false;
+    return;
+  }
   if (!model) return;
   try {
     const blob = await renderToyPicture(model, hex, { size: 600, label });
