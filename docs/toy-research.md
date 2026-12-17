@@ -9,12 +9,18 @@ Research from December 2026, used to pick Han's toy line in `scripts/design-toys
    - The Crystal Dragon alone has been printed **148,185 times**, more than any other toy in that article's list. Fidget cubes, articulated dragons and flexi animals are named as the most-printed toy designs.
    - On Thingiverse, a spinning top has 439 makes, and a print-in-place spinner has 281 remixes.
    - Creality's toy ranking puts **articulated figures first**, with **fidget toys** and **puzzle boxes** close behind.
-2. **Narrowed to ages 9 to 13.** No site counts downloads by age, and no survey of kids this age exists. To narrow the list, I used kids' printing guides written for ages 9 to 12:
+2. **Narrowed to ages 9 to 13.** No model site publishes downloads by age, and I found no public survey of kids this age. To narrow the list, I used kids' printing guides written for ages 9 to 12:
    - They list articulated animals as a quick win for beginners.
    - They also suggest board-game and puzzle pieces, marble mazes and zipper pulls.
    - They observe that kids this age gravitate to things they can **move, collect, personalize or paint**.
    - An Etsy reviewer's 10-year-old loved a flexi snake.
-3. **Result.** The top categories by measured counts that also fit ages 9 to 13 are articulated animals, fidget spinners, spinning tops and puzzles. Han's toy line has one original design in each category, not a copy of any listed model.
+3. **What kids this age buy (toy-store sales).** Circana tracks US and global toy sales:
+   - In 2026, **Games & Puzzles** is the largest toy category in North America, and it grew 45% through June.
+   - **Sensory and fidget-style toys** (squishies) grew by triple digits.
+   - **Collectibles** and hobby play are driving growth.
+   - Teens 12 to 17 are the fastest-growing group receiving toys.
+   - Circana's public reports don't split out ages 8 to 12; that cut is in its paid data.
+4. **Result.** The top categories by measured counts that also fit ages 9 to 13 are articulated animals, fidget spinners, spinning tops and puzzles. Han's toy line has one original design in each category, not a copy of any listed model.
 
 | What kids this age like | Evidence | Han's design |
 |---|---|---|
@@ -39,3 +45,7 @@ Other ideas for later, also from the age 9 to 12 guides: name tags, backpack zip
 - [Creality: Best Toys to 3D Print for Kids and Adults](https://www.creality.com/blog/best-toys-to-3d-print-for-kids-and-adults)
 - [Fabbaloo: Most popular 3D model repository in 2026](https://www.fabbaloo.com/news/what-is-the-most-popular-3d-model-repository-in-2026)
 - [Pixup: 20 Best 3D Print Ideas for Kids](https://pixup3d.com/blog/best-3d-print-ideas-for-kids/)
+- [Circana: Who's really driving toy growth (teens up 111%)](https://www.circana.com/post/who-s-really-driving-toy-growth-four-category-trends-at-play)
+- [The Toy Book: Circana US toy industry 2026](https://toybook.com/circana-u-s-toy-industry-2026-news/)
+- [Toy Association: Circana global toy sales, first half of 2026](https://www.toyassociation.org/ta/PressRoom2/News/2026-News/circana-global-toy-sales-climb-14-in-first-half-of-2026.aspx)
+- [Chain Store Age: Circana toy unit sales 2026](https://chainstoreage.com/circana-toy-unit-sales-increase-5-start-2026)
