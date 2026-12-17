@@ -79,8 +79,10 @@ function showColorsFor(toy) {
 function buildPickers() {
   for (const t of catalog.toys) {
     makeChoice($("toys"), t, "toyId", [
-      span("emoji-big", t.emoji), span("name", t.name), span("small", t.about), span("name", money(t.price)),
+      span("emoji-big", t.emoji), span("name", t.name), span("small", t.about),
+      span("name", t.orderable ? money(t.price) : "Coming soon!"),
     ]);
+    if (!t.orderable) $("toys").lastChild.disabled = true; // no 3D model to print from yet
   }
   for (const c of catalog.colors) {
     const dot = span("dot", "");
@@ -143,6 +145,11 @@ $("pay").onclick = async () => {
   remember(o.code);
   $("done-code").textContent = o.code;
   $("done-text").textContent = `${o.toy} in ${o.color} for the ${o.animal}.`;
+  const toy = catalog.toys.find((t) => t.id === pick.toyId);
+  const color = catalog.colors.find((c) => c.id === pick.colorId);
+  document.dispatchEvent(new CustomEvent("order-done", {
+    detail: { model: toy.model, hex: color.hex, label: `${o.code} · ${toy.name} · ${color.name}` },
+  }));
   show("step-done");
   renderMyOrders();
 };

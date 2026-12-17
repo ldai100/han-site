@@ -1,8 +1,14 @@
 // Han's shop server. Everything that isn't /api/* or /admin is served straight from ./public.
-import { TOYS, COLORS, ICONS, FILAMENT_CENTS_PER_KG, colorsFor } from "./catalog.js";
+import { TOYS, COLORS, ICONS, FILAMENT_CENTS_PER_KG, colorsFor, isOrderable, printSpec } from "./catalog.js";
 import ADMIN_HTML from "./admin.html";
 
 const STATUSES = ["requested", "approved", "declined", "printing", "printed", "delivered"];
+const PICTURE_TYPES = {
+  "image/png": [0x89, 0x50, 0x4e, 0x47],
+  "image/webp": [0x52, 0x49, 0x46, 0x46], // "RIFF"
+  "image/jpeg": [0xff, 0xd8, 0xff],
+};
+const MAX_PICTURE_BYTES = 1_000_000;
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L mix-ups
 
 const json = (data, status = 200) =>
@@ -19,7 +25,7 @@ export default {
 
     try {
       // ----- grown-up area -----
-      if (path === "/admin" || path.startsWith("/api/admin/")) {
+      if (path === "/admin" || path.startsWith("/api/admin/") || path.startsWith("/print-files/")) {
         if (!(await isGrownUp(request, env))) {
           return new Response("Grown-ups only 🔒", {
             status: 401,
@@ -31,9 +37,16 @@ export default {
             headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
           });
         }
+        if (path.startsWith("/print-files/")) {
+          const res = await env.ASSETS.fetch(request);
+          return new Response(res.body, { status: res.status, headers: { ...Object.fromEntries(res.headers), "cache-control": "private, no-store" } });
+        }
         if (path === "/api/admin/orders" && method === "GET") return listOrders(env);
         const m = path.match(/^\/api\/admin\/orders\/([A-Z0-9]{5})$/);
         if (m && method === "POST") return setStatus(m[1], request, env);
+        const pic = path.match(/^\/api\/admin\/orders\/([A-Z0-9]{5})\/picture$/);
+        if (pic && method === "PUT") return savePicture(pic[1], request, env);
+        if (pic && method === "GET") return getPicture(pic[1], env);
         return json({ error: "Not found" }, 404);
       }
 
@@ -42,6 +55,7 @@ export default {
         // Only offer toys and colors that can actually be printed right now.
         const toys = TOYS.map((t) => ({
           id: t.id, name: t.name, emoji: t.emoji, price: t.price, about: t.about, model: t.model,
+          orderable: isOrderable(t),
           colors: colorsFor(t).map((c) => c.id),
         })).filter((t) => t.colors.length);
         const colors = COLORS.filter((c) => c.inStock).map(({ id, name, hex }) => ({ id, name, hex }));
@@ -54,6 +68,8 @@ export default {
       if (path === "/api/orders" && method === "POST") return placeOrder(request, env);
       const m = path.match(/^\/api\/orders\/([A-Za-z0-9]{5})$/);
       if (m && method === "GET") return orderStatus(m[1].toUpperCase(), env);
+      const pm = path.match(/^\/api\/orders\/([A-Za-z0-9]{5})\/picture$/);
+      if (pm && method === "GET") return getPicture(pm[1].toUpperCase(), env);
 
       if (path.startsWith("/api/")) return json({ error: "Not found" }, 404);
       return env.ASSETS.fetch(request);
@@ -124,8 +140,18 @@ function describe(row, { admin = false } = {}) {
     status: row.status,
     createdAt: row.created_at,
     approvedAt: row.approved_at,
+    hasPicture: Boolean(row.has_picture),
     ...(admin ? printTicket(toy, color) : {}),
+    ...(admin ? { spec: orderSpec(row, toy, color) } : {}),
   };
+}
+
+// The order's frozen print spec. Orders from before specs existed get one from today's catalog.
+function orderSpec(row, toy, color) {
+  if (row.print_spec) {
+    try { return JSON.parse(row.print_spec); } catch {}
+  }
+  return toy && color ? printSpec(toy, color) : null;
 }
 
 // Everything the grown-up needs at the printer for this order.
@@ -154,6 +180,9 @@ async function placeOrder(request, env) {
   const color = COLORS.find((c) => c.id === body.colorId);
   const icon = ICONS.find((i) => i.id === body.iconId);
   if (!toy || !color || !icon) return json({ error: "Please pick a toy, a color, and an animal." }, 400);
+  if (!isOrderable(toy)) {
+    return json({ error: `The ${toy.name} is coming soon! Pick another toy for now.` }, 400);
+  }
   if (!colorsFor(toy).includes(color)) {
     return json({ error: `Sorry, the ${toy.name} isn't available in ${color.name} right now. Pick another color!` }, 400);
   }
@@ -170,10 +199,10 @@ async function placeOrder(request, env) {
     const code = newCode();
     try {
       await env.DB.prepare(
-        `INSERT INTO orders (code, toy_id, color_id, icon_id, price_cents, print_minutes, payment, order_day)
-         VALUES (?, ?, ?, ?, ?, ?, 'pretend', ?)`
+        `INSERT INTO orders (code, toy_id, color_id, icon_id, price_cents, print_minutes, payment, order_day, print_spec)
+         VALUES (?, ?, ?, ?, ?, ?, 'pretend', ?, ?)`
       )
-        .bind(code, toy.id, color.id, icon.id, toy.price, toy.printMinutes, day)
+        .bind(code, toy.id, color.id, icon.id, toy.price, toy.printMinutes, day, JSON.stringify(printSpec(toy, color)))
         .run();
       const row = await env.DB.prepare("SELECT * FROM orders WHERE code = ?").bind(code).first();
       return json({ order: describe(row) }, 201);
@@ -185,7 +214,10 @@ async function placeOrder(request, env) {
 }
 
 async function orderStatus(code, env) {
-  const row = await env.DB.prepare("SELECT * FROM orders WHERE code = ?").bind(code).first();
+  const row = await env.DB.prepare(
+    `SELECT o.*, (p.code IS NOT NULL) AS has_picture
+       FROM orders o LEFT JOIN order_pictures p ON p.code = o.code WHERE o.code = ?`
+  ).bind(code).first();
   if (!row) return json({ error: "No order with that code." }, 404);
   return json({ order: describe(row) });
 }
@@ -194,7 +226,9 @@ async function orderStatus(code, env) {
 
 async function listOrders(env) {
   const { results } = await env.DB.prepare(
-    "SELECT * FROM orders ORDER BY created_at DESC LIMIT 300"
+    `SELECT o.*, (p.code IS NOT NULL) AS has_picture
+       FROM orders o LEFT JOIN order_pictures p ON p.code = o.code
+      ORDER BY o.created_at DESC LIMIT 300`
   ).all();
   const { n: todayCount } = await env.DB.prepare("SELECT COUNT(*) AS n FROM orders WHERE order_day = ?")
     .bind(today(env))
@@ -221,4 +255,31 @@ async function setStatus(code, request, env) {
     .run();
   if (!res.meta.changes) return json({ error: "No order with that code." }, 404);
   return json({ ok: true });
+}
+
+// ---------- order pictures ----------
+
+async function savePicture(code, request, env) {
+  const mime = (request.headers.get("content-type") || "").split(";")[0].trim();
+  const magic = PICTURE_TYPES[mime];
+  if (!magic) return json({ error: "Picture must be PNG, WebP, or JPEG." }, 415);
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (!bytes.length || bytes.length > MAX_PICTURE_BYTES) return json({ error: "Picture is empty or too big." }, 413);
+  if (!magic.every((b, i) => bytes[i] === b)) return json({ error: "That doesn't look like a real picture." }, 415);
+  const order = await env.DB.prepare("SELECT code FROM orders WHERE code = ?").bind(code).first();
+  if (!order) return json({ error: "No order with that code." }, 404);
+  await env.DB.prepare(
+    `INSERT INTO order_pictures (code, mime, data) VALUES (?, ?, ?)
+     ON CONFLICT(code) DO UPDATE SET mime = excluded.mime, data = excluded.data,
+       created_at = strftime('%Y-%m-%dT%H:%M:%SZ','now')`
+  ).bind(code, mime, bytes).run();
+  return json({ ok: true, bytes: bytes.length });
+}
+
+async function getPicture(code, env) {
+  const row = await env.DB.prepare("SELECT mime, data FROM order_pictures WHERE code = ?").bind(code).first();
+  if (!row) return json({ error: "No picture yet." }, 404);
+  return new Response(new Uint8Array(row.data), {
+    headers: { "content-type": row.mime, "cache-control": "private, max-age=300" },
+  });
 }

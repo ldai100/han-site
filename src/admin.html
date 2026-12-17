@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
   <title>Han's Shop · Grown-up Desk</title>
+  <script type="importmap">{ "imports": { "three": "/vendor/three.module.min.js" } }</script>
   <style>
     body { font-family: system-ui, sans-serif; margin: 0; background: #f3f4f6; color: #111827; }
     header { background: #4f46e5; color: white; padding: 1rem 1.5rem; }
@@ -32,6 +33,13 @@
     .ticket dd { margin: 0; }
     .ticket ol { margin: 0 0 .7rem; padding-left: 1.3rem; }
     .warn { color: #b45309; font-weight: 600; }
+    .small { font-size: .8rem; }
+    .thumb { width: 44px; height: 44px; border-radius: 8px; display: block; }
+    .ticket-body { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-start; margin-bottom: .6rem; }
+    .ticket-body dl { flex: 1 1 320px; }
+    .ticket-pic { flex: 0 0 200px; }
+    .ticket-pic img { width: 200px; height: 200px; border-radius: 12px; display: block; }
+    .ticket a { color: #4338ca; font-weight: 600; }
     button { font: inherit; font-size: .85rem; border: 1px solid #d1d5db; background: white; border-radius: 8px; padding: .25rem .6rem; cursor: pointer; margin-right: .25rem; }
     button.go { background: #4f46e5; color: white; border-color: #4f46e5; }
     .empty { color: #6b7280; font-style: italic; }
@@ -46,8 +54,13 @@
 
     <section>
       <h2>🌙 Tonight's print batch</h2>
-      <p class="note">What to print tonight, with everything the printer needs. The X2D can't clear its own bed, so it's one print job per night by default.</p>
+      <p class="note">What to print tonight. Each ticket has the order picture, the 3D model, the print settings, and a print package to download. The X2D can't clear its own bed, so it's one print job per night by default.</p>
       <div id="batch"></div>
+    </section>
+
+    <section>
+      <h2>🗓️ Approved, waiting for a later night</h2>
+      <div id="queue"></div>
     </section>
 
     <section>
@@ -61,7 +74,9 @@
     </section>
   </main>
 
-<script>
+<script type="module">
+import { renderToyPicture } from "/render-toy.js";
+
 const money = (c) => "$" + (c / 100).toFixed(2);
 const actions = {
   requested: [["approved", "Approve", true], ["declined", "Decline"]],
@@ -71,36 +86,198 @@ const actions = {
   declined:  [["requested", "Reopen"]],
   delivered: [],
 };
+let orders = [];
 
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
-  e.append(...kids);
+  e.append(...kids.filter((k) => k != null));
   return e;
 }
+const fileBase = (o) => `${o.code}-${o.spec?.toy?.id || "toy"}`;
+
+// ---------- order picture ----------
+
+async function makePicture(o) {
+  const s = o.spec;
+  if (!s?.model) throw new Error("This toy has no 3D model, so there's no picture.");
+  const blob = await renderToyPicture(s.model, s.filament.hex, {
+    size: 800, label: `${o.code} · ${s.toy.name} · ${s.filament.color}`,
+  });
+  const r = await fetch(`/api/admin/orders/${o.code}/picture`, { method: "PUT", headers: { "content-type": "image/png" }, body: blob });
+  if (!r.ok) throw new Error("Couldn't save the picture: " + (await r.text()));
+  return blob;
+}
+
+async function pictureBlob(o) {
+  if (o.hasPicture) {
+    const r = await fetch(`/api/admin/orders/${o.code}/picture`);
+    if (r.ok) return r.blob();
+  }
+  return makePicture(o);
+}
+
+// ---------- print package (.zip) ----------
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(b) {
+  let c = 0xffffffff;
+  for (let i = 0; i < b.length; i++) c = CRC_TABLE[(c ^ b[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+// A plain, uncompressed .zip that every computer can open.
+function makeZip(files) {
+  const enc = new TextEncoder();
+  const now = new Date();
+  const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  const parts = [], central = [];
+  let offset = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = crc32(f.data), n = f.data.length;
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
+    h.setUint16(10, time, true); h.setUint16(12, date, true);
+    h.setUint32(14, crc, true); h.setUint32(18, n, true); h.setUint32(22, n, true);
+    h.setUint16(26, name.length, true);
+    parts.push(new Uint8Array(h.buffer), name, f.data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint16(12, time, true); c.setUint16(14, date, true);
+    c.setUint32(16, crc, true); c.setUint32(20, n, true); c.setUint32(24, n, true);
+    c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+    central.push(new Uint8Array(c.buffer), name);
+    offset += 30 + name.length + n;
+  }
+  const size = central.reduce((s, p) => s + p.length, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, size, true); e.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: "application/zip" });
+}
+
+function ticketText(o, names) {
+  const s = o.spec, f = s.filament, st = s.settings;
+  const slot = f.amsSlot ? `AMS slot ${f.amsSlot}` : "NOT in the AMS: load it before printing";
+  const lines = [
+    "HAN'S 3D PRINT SHOP · PRINT TICKET",
+    "===================================",
+    `Order code:     ${o.code}`,
+    `Status:         ${o.status}`,
+    `Placed:         ${o.createdAt}`,
+    `Toy:            ${s.toy.name}`,
+    `Color:          ${f.color} ${f.material} (${f.hex}), ${slot}`,
+    `Pickup animal:  ${o.animal}`,
+    `Price:          ${money(o.price)} (pretend coins)`,
+    `Estimate:       about ${s.printMinutes} min, ${s.grams} g of filament`,
+    "",
+    "FILES IN THIS PACKAGE",
+    `  ${names.picture.padEnd(28)} what the finished toy should look like`,
+    `  ${names.model.padEnd(28)} the 3D model`,
+    names.printFile
+      ? `  ${names.printFile.padEnd(28)} sliced print file, ready for the X2D`
+      : "  (no sliced print file yet: slice the 3D model with the settings below)",
+    `  ${names.json.padEnd(28)} the same details, for computers`,
+    "",
+    "BAMBU STUDIO SETTINGS",
+    `  Printer:      ${st.printer}`,
+    `  Nozzle:       ${st.nozzle}`,
+    `  Plate:        ${st.plate}`,
+    `  Process:      ${st.process} (layer height ${st.layerHeight})`,
+    `  Walls:        ${st.walls}`,
+    `  Infill:       ${st.infill}`,
+    `  Supports:     ${st.supports}`,
+    `  Brim:         ${st.brim}`,
+    `  Filament:     ${f.color} ${f.material}${f.amsSlot ? ` in AMS slot ${f.amsSlot}` : ""}`,
+    st.notes ? `  Notes:        ${st.notes}` : null,
+    "",
+    "STEPS",
+    "  1. Check the print bed is clear and clean.",
+    `  2. Make sure ${f.color} ${f.material} is loaded${f.amsSlot ? ` in AMS slot ${f.amsSlot}` : " (it's not in the AMS yet)"}.`,
+    names.printFile
+      ? `  3. Open ${names.printFile} in Bambu Studio, then Print and pick the X2D.`
+      : `  3. Open ${names.model} in Bambu Studio, choose the settings above, Slice, then Print and pick the X2D.`,
+    `  4. Map the filament to ${f.color} if Bambu Studio asks.`,
+    "  5. On the admin page, press \"Start printing\". When it's done, press \"Printed!\".",
+    `  6. Compare the toy with ${names.picture}.`,
+  ];
+  return lines.filter((l) => l != null).join("\n") + "\n";
+}
+
+async function downloadPackage(o, button) {
+  const s = o.spec;
+  if (!s?.model) return alert("This order's toy has no 3D model yet, so there's nothing to print from.");
+  button.disabled = true;
+  button.textContent = "Packing…";
+  try {
+    const base = fileBase(o);
+    const names = {
+      picture: `${o.code}-picture.png`,
+      model: `${base}.stl`,
+      printFile: s.printFile ? `${base}.gcode.3mf` : null,
+      json: `${o.code}-order.json`,
+    };
+    const bytes = async (url) => {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`Couldn't download ${url}`);
+      return new Uint8Array(await r.arrayBuffer());
+    };
+    const enc = new TextEncoder();
+    const files = [
+      { name: `${o.code}-print-ticket.txt`, data: enc.encode(ticketText(o, names)) },
+      { name: names.picture, data: new Uint8Array(await (await pictureBlob(o)).arrayBuffer()) },
+      { name: names.model, data: await bytes(s.model) },
+    ];
+    if (s.printFile) files.push({ name: names.printFile, data: await bytes(s.printFile) });
+    const { spec, ...order } = o;
+    files.push({ name: names.json, data: enc.encode(JSON.stringify({ order, printSpec: spec }, null, 2)) });
+
+    const a = el("a", { href: URL.createObjectURL(makeZip(files)), download: `${o.code}-print-package.zip` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    load();
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "📦 Download print package";
+  }
+}
+
+// ---------- page ----------
 
 function buttons(o) {
   const box = el("span");
   for (const [status, label, primary] of actions[o.status] || []) {
-    box.append(el("button", { textContent: label, className: primary ? "go" : "", onclick: () => update(o.code, status) }));
+    box.append(el("button", { textContent: label, className: primary ? "go" : "", onclick: (e) => update(o, status, e.target) }));
   }
   return box;
 }
 
-function swatch(o) {
+function swatch(hex) {
   const sw = el("span", { className: "swatch" });
-  sw.style.background = o.colorHex;
+  sw.style.background = hex;
   return sw;
 }
 
-function table(orders) {
-  if (!orders.length) return el("p", { className: "empty", textContent: "Nothing here." });
+function table(list) {
+  if (!list.length) return el("p", { className: "empty", textContent: "Nothing here." });
   const t = document.createElement("table");
-  t.innerHTML = "<tr><th>Code</th><th>Toy</th><th>Color</th><th>Pickup animal</th><th>Price</th><th>Status</th><th></th></tr>";
-  for (const o of orders) {
+  t.innerHTML = "<tr><th></th><th>Code</th><th>Toy</th><th>Color</th><th>Pickup animal</th><th>Price</th><th>Status</th><th></th></tr>";
+  for (const o of list) {
     const tr = t.insertRow();
+    tr.insertCell().append(o.hasPicture ? el("img", { className: "thumb", src: `/api/admin/orders/${o.code}/picture`, alt: "" }) : "");
     tr.insertCell().append(el("code", { textContent: o.code }));
-    tr.insertCell().textContent = o.toy;
-    tr.insertCell().append(swatch(o), o.color);
+    tr.insertCell().append(o.toy, o.spec?.model ? "" : el("div", { className: "warn small", textContent: "no 3D model yet" }));
+    tr.insertCell().append(swatch(o.colorHex), o.color);
     tr.insertCell().textContent = o.animal;
     tr.insertCell().textContent = money(o.price) + " (pretend)";
     tr.insertCell().append(el("span", { className: "pill " + o.status, textContent: o.status }));
@@ -111,44 +288,60 @@ function table(orders) {
 
 // Everything needed at the printer for one order.
 function ticket(o) {
+  const s = o.spec;
   const t = el("div", { className: "ticket" + (o.status === "printing" ? " is-printing" : "") });
-  t.append(el("h3", {}, el("code", { textContent: o.code }), " · " + o.toy + " for the " + o.animal + " ",
+  t.append(el("h3", {}, el("code", { textContent: o.code }), ` · ${o.toy} for the ${o.animal} `,
     el("span", { className: "pill " + o.status, textContent: o.status })));
 
-  const file = o.printFile
-    ? el("code", { textContent: "print-files/" + o.printFile })
-    : el("span", { className: "warn", textContent: "No print file yet! Slice it in Bambu Studio first." });
-  const filament = el("span", {}, swatch(o), `${o.color} ${o.material || ""} `,
-    o.amsSlot ? el("b", { textContent: "AMS slot " + o.amsSlot })
-              : el("span", { className: "warn", textContent: "not in the AMS: load it first" }));
-  if (!o.colorInStock) filament.append(el("span", { className: "warn", textContent: " (marked out of stock!)" }));
+  const body = el("div", { className: "ticket-body" });
+  const picBox = el("div", { className: "ticket-pic" });
+  if (o.hasPicture) {
+    picBox.append(el("img", { src: `/api/admin/orders/${o.code}/picture?${Date.now()}`, alt: `Picture of order ${o.code}` }));
+  } else if (s?.model) {
+    picBox.append(el("button", { textContent: "🖼️ Make order picture", onclick: async (e) => {
+      e.target.disabled = true;
+      try { await makePicture(o); load(); } catch (err) { alert(err.message); e.target.disabled = false; }
+    } }));
+  } else {
+    picBox.append(el("p", { className: "warn", textContent: "No 3D model for this toy yet, so no picture." }));
+  }
 
+  const f = s?.filament || {};
+  const st = s?.settings || {};
   const dl = el("dl");
-  for (const [k, v] of [
-    ["Print file", file],
-    ["Filament", filament],
-    ["Print time", `about ${o.printMinutes} min`],
-    ["Filament used", o.grams == null ? "?" : `${o.grams} g (real cost about ${money(o.materialCostCents)})`],
+  const rows = [
+    ["Filament", el("span", {}, swatch(o.colorHex), `${o.color} ${f.material || ""} `,
+      f.amsSlot ? el("b", { textContent: "AMS slot " + f.amsSlot })
+                : el("span", { className: "warn", textContent: "not in the AMS: load it first" }))],
+    ["3D model", s?.model ? el("a", { href: s.model, download: `${fileBase(o)}.stl`, textContent: `${fileBase(o)}.stl` })
+                          : el("span", { className: "warn", textContent: "none yet" })],
+    ["Print file", s?.printFile ? el("a", { href: s.printFile, download: `${fileBase(o)}.gcode.3mf`, textContent: `${fileBase(o)}.gcode.3mf` })
+                                : el("span", { className: "note", textContent: "not sliced yet: slice the 3D model with the settings below" })],
+    ["Printer", `${st.printer || "?"}, ${st.nozzle || ""}`],
+    ["Settings", `${st.plate || ""} · ${st.process || ""} · ${st.walls} walls · ${st.infill} infill · supports ${st.supports} · brim ${st.brim}`],
+    st.notes ? ["Notes", st.notes] : null,
+    ["Estimate", `about ${s?.printMinutes ?? o.printMinutes} min, ${s?.grams ?? o.grams} g (real cost about ${money(o.materialCostCents ?? 0)})`],
     ["Han charges", money(o.price) + " (pretend coins)"],
-  ]) dl.append(el("dt", { textContent: k }), el("dd", {}, v));
-  t.append(dl);
+  ];
+  for (const row of rows.filter(Boolean)) dl.append(el("dt", { textContent: row[0] }), el("dd", {}, row[1]));
+  body.append(picBox, dl);
+  t.append(body);
 
-  if (o.status === "approved") {
-    t.append(el("ol", {},
-      el("li", { textContent: "Bed is clear and clean." }),
-      el("li", { textContent: `${o.color} filament is loaded${o.amsSlot ? " in AMS slot " + o.amsSlot : ""}.` }),
-      el("li", { textContent: o.printFile
-        ? `Open print-files/${o.printFile} in Bambu Studio → Print → pick the X2D and the ${o.color} filament.`
-        : "Slice the toy in Bambu Studio for the X2D, then print it from there." }),
-      el("li", { textContent: "Press \"Start printing\" below so the buyer sees it's printing." }),
-    ));
+  if (s?.model) {
+    t.append(el("p", {}, el("button", { className: "go", textContent: "📦 Download print package", onclick: (e) => downloadPackage(o, e.target) }),
+      el("span", { className: "note", textContent: " picture + 3D model + print file + ticket, in one .zip" })));
   }
   t.append(buttons(o));
   return t;
 }
 
-async function update(code, status) {
-  const r = await fetch("/api/admin/orders/" + code, {
+async function update(o, status, button) {
+  if (button) button.disabled = true;
+  // Approving an order also makes its picture, so the print package is ready.
+  if (status === "approved" && !o.hasPicture && o.spec?.model) {
+    try { await makePicture(o); } catch (err) { alert(err.message + "\nThe order is still approved; use \"Make order picture\" to try again."); }
+  }
+  const r = await fetch("/api/admin/orders/" + o.code, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ status }),
   });
   if (!r.ok) alert("Couldn't update: " + (await r.text()));
@@ -158,25 +351,28 @@ async function update(code, status) {
 async function load() {
   const r = await fetch("/api/admin/orders", { cache: "no-store" });
   const d = await r.json();
-  const printing = d.orders.filter(o => o.status === "printing");
-  const approved = d.orders.filter(o => o.status === "approved")
+  orders = d.orders;
+  const printing = orders.filter((o) => o.status === "printing");
+  const approved = orders.filter((o) => o.status === "approved")
     .sort((a, b) => (a.approvedAt || "").localeCompare(b.approvedAt || ""));
   const tonight = [...printing, ...approved.slice(0, Math.max(0, d.nightlyPrintLimit - printing.length))];
   const minutes = tonight.reduce((s, o) => s + o.printMinutes, 0);
 
-  const stats = document.getElementById("stats"); stats.replaceChildren();
+  const stats = document.getElementById("stats");
+  stats.replaceChildren();
   for (const [label, val] of [
     ["Orders today", d.todayCount + " / " + d.dailyLimit],
-    ["Waiting for OK", d.orders.filter(o => o.status === "requested").length],
+    ["Waiting for OK", orders.filter((o) => o.status === "requested").length],
     ["Approved queue", approved.length],
     ["Tonight's print time", minutes + " min"],
   ]) stats.append(el("div", { className: "stat" }, el("b", { textContent: val }), label));
 
-  const shown = new Set(tonight.map(o => o.code));
-  const batch = document.getElementById("batch");
-  batch.replaceChildren(...(tonight.length ? tonight.map(ticket) : [el("p", { className: "empty", textContent: "Nothing to print tonight." })]));
-  document.getElementById("requested").replaceChildren(table(d.orders.filter(o => o.status === "requested")));
-  document.getElementById("rest").replaceChildren(table(d.orders.filter(o => o.status !== "requested" && !shown.has(o.code))));
+  const shown = new Set(tonight.map((o) => o.code));
+  document.getElementById("batch").replaceChildren(...(tonight.length ? tonight.map(ticket) : [el("p", { className: "empty", textContent: "Nothing to print tonight." })]));
+  document.getElementById("requested").replaceChildren(table(orders.filter((o) => o.status === "requested")));
+  const later = approved.filter((o) => !shown.has(o.code));
+  document.getElementById("queue").replaceChildren(...(later.length ? later.map(ticket) : [el("p", { className: "empty", textContent: "Nothing waiting for a later night." })]));
+  document.getElementById("rest").replaceChildren(table(orders.filter((o) => !["requested", "approved", "printing"].includes(o.status))));
 }
 load();
 </script>

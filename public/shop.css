@@ -43,6 +43,9 @@ button.secondary { background: #e2e8f0; color: #1f2937; box-shadow: 0 4px 0 #94a
 .preview-size { text-align: center; margin: 0; padding: .5rem; font-weight: 700; color: #4338ca; }
 .preview-tip { font-weight: 400; color: #64748b; }
 
+.done-picture { display: block; width: 100%; max-width: 360px; margin: .5rem auto; border-radius: 16px; }
+.done-picture[hidden] { display: none; }
+
 .hint { color: #64748b; font-size: .95rem; margin-top: -.3rem; }
 .error { color: #dc2626; font-weight: 700; min-height: 1.2em; }
 

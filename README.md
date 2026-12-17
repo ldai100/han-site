@@ -17,22 +17,33 @@ It runs entirely on Cloudflare's **free plan**: static pages are served from Wor
 1. A classmate enters the **class code** (Han shares it in person).
 2. They pick a toy and see it as a **3D model they can spin**, shown in the color they pick (only colors that toy comes in and that are in stock), with its real size. Then they pick a "pickup animal". Everything is picked from preset lists, so **no names, emails, or other personal info are collected**.
 3. They check out with **pretend coins**. No real money changes hands yet.
-4. They get a 5-character **order code** to check the order's status later.
+4. They get a 5-character **order code** and a **picture** of exactly what they ordered.
+   Toys without a 3D model yet show as "Coming soon!" and can't be ordered.
 5. A parent **approves or declines** the order at `/admin`. Nothing is ever printed automatically.
-6. Approved orders join a queue. The first `NIGHTLY_PRINT_LIMIT` of them make up **tonight's print batch**, shown at `/admin` as **print tickets**.
-7. At the printer, a grown-up follows the ticket and prints from Bambu Studio, then marks the order **printing** and **printed**.
+6. Approving an order saves its **order picture** (the 3D model drawn in the ordered color).
+7. Approved orders join a queue. The first `NIGHTLY_PRINT_LIMIT` of them make up **tonight's print batch**, shown at `/admin` as **print tickets**.
+8. At the printer, a grown-up downloads the order's **print package**, prints from Bambu Studio, then marks the order **printing** and **printed**.
 
 Order statuses: `requested` → `approved` → `printing` → `printed` → `delivered` (or `declined`).
 
 ### Printing on the Bambu Lab X2D
 
 Printing is done by a person, on purpose: the printer is never started by the website.
-Each print ticket shows everything needed at the printer:
 
-- **Print file**: the toy's pre-sliced `.gcode.3mf` in `print-files/` (see `print-files/README.md`)
-- **Filament**: color, material, and AMS slot (or a warning to load it first)
-- **Print time and filament used**, from the slicer, plus the real material cost
-- **A checklist**: bed clear, filament loaded, open the file in Bambu Studio → Print → pick the X2D
+When an order is placed, everything needed to print it is **frozen into the order** (its "print spec"):
+the 3D model, the print file, the color, material and AMS slot, and the Bambu Studio settings.
+Later menu changes don't change what an existing order needs.
+
+Each print ticket at `/admin` shows the order picture and all of that, plus a
+**📦 Download print package** button that saves one `.zip` with:
+
+| File | What it is |
+| --- | --- |
+| `CODE-print-ticket.txt` | Toy, color, filament and AMS slot, Bambu Studio settings, estimate, and step-by-step instructions |
+| `CODE-picture.png` | What the finished toy should look like |
+| `CODE-toy.stl` | The 3D model |
+| `CODE-toy.gcode.3mf` | The sliced print file, if the toy has been sliced (otherwise the ticket says to slice the model with the listed settings) |
+| `CODE-order.json` | The same details, for computers |
 
 The X2D can't clear its own bed, so the default is **one print job per night**.
 
@@ -42,6 +53,8 @@ The X2D can't clear its own bed, so the default is **one print job per night**.
 - The class code keeps random visitors from ordering.
 - `DAILY_ORDER_LIMIT` caps new orders per day, so the print queue can't run away.
 - The admin page uses HTTP Basic auth against the `ADMIN_PASSWORD` secret, compared in constant time.
+- Kids never upload anything. Order pictures are drawn by the grown-up's browser on approval, and the server only accepts real PNG/WebP/JPEG images under 1 MB from the admin page.
+- Sliced print files in `public/print-files/` are only served to the admin (the Worker checks the password first).
 
 ## Project layout
 
@@ -50,6 +63,8 @@ public/              Static files served as-is (homepage, shop page, styles, scr
   index.html           Homepage
   shop.html/.js/.css   Shop front end
   preview.js           3D toy preview (three.js)
+  render-toy.js        Draws a toy model in a color: shared by the preview and order pictures
+  print-files/         ✏️ Sliced X2D print files (.gcode.3mf). Grown-ups only: /print-files/* needs the admin password
   models/              ✏️ 3D models (.stl) shown in the shop and used for slicing
   vendor/              three.js, copied in by `npm run vendor` (MIT license; no outside servers)
   404.html             "Aliens took this page"
@@ -58,7 +73,6 @@ src/
   catalog.js           ✏️ The shop menu: toys, prices, print files, filament colors and stock
   admin.html           Grown-up desk (bundled into the Worker, never public)
 migrations/          D1 database schema
-print-files/         Pre-sliced X2D print files for each toy (never deployed)
 scripts/make-models.mjs  Generates the simple starter models (`npm run models`)
 wrangler.jsonc       Cloudflare config: domain, database, settings
 ```
@@ -112,7 +126,8 @@ These files are git-ignored and must never be committed: `.dev.vars`, `.env*`, `
 
 Edit `src/catalog.js`, then `npm run deploy`. Don't change a toy's `id` after people have ordered it. Prices are in cents (`200` = $2.00).
 
-- **New toy**: put its 3D model in `public/models/` (STL, in millimeters), slice it for the X2D, save the print file in `print-files/`, and add the toy with its `model`, `file`, `printMinutes`, `grams`, and `colors`.
+- **New toy**: put its 3D model in `public/models/` (STL, in millimeters) and add the toy with its `model`, `printMinutes`, `grams`, `colors`, and any `settings` that differ from `PRINT_DEFAULTS`. It can be ordered as soon as it has a model.
+- **Sliced it?** Save the print file in `public/print-files/` and set the toy's `file`. New orders then include it in their print package.
 - **Where models come from**: Han can design them (e.g. in Tinkercad, free) or download them. Many downloaded models (e.g. from MakerWorld or Printables) don't allow selling prints. Check the license says commercial use is OK before charging for one.
 - Model files in `public/models/` can be downloaded by anyone who visits the site.
 - **Spool ran out**: set that color's `inStock` to `false`. It disappears from the shop.
