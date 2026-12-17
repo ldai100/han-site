@@ -9,7 +9,7 @@
     "pictures": "node --experimental-websocket scripts/render-pictures.mjs",
     "import-model": "python3 scripts/model_from_3mf.py",
     "design": "node scripts/design-toys.mjs",
-    "import-toys": "for t in snake rings top cube; do python3 -I scripts/model_from_3mf.py incoming/$t.3mf public/models/$t.stl && cp incoming/$t.3mf public/print-files/$t.3mf; done"
+    "import-toys": "for t in snake dragon fox octopus rings top cube; do python3 -I scripts/model_from_3mf.py incoming/$t.3mf public/models/$t.stl && cp incoming/$t.3mf public/print-files/$t.3mf; done && curl -sfL -o incoming/benchy.3mf https://raw.githubusercontent.com/CreativeTools/3DBenchy/master/Single-part/3DBenchy.3mf && python3 -I scripts/model_from_3mf.py incoming/benchy.3mf public/print-files/benchy.stl && cp incoming/benchy.3mf public/print-files/benchy.3mf && npm run pictures"
   },
   "devDependencies": {
     "manifold-3d": "^4.0.0",

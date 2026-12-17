@@ -1,5 +1,16 @@
 # Which toys do 9 to 13 year olds like to get printed?
 
+## The most popular printed toys, and what the shop does with each
+
+| Popular toy | Popularity | In Han's shop |
+|---|---|---|
+| **3DBenchy** (the little boat) | The world's most 3D-printed object, and #1 on Thingiverse of all time | 🚤 **Benchy Boat**: the real model, downloaded from the official 3DBenchy GitHub. It's public domain. |
+| **Articulated Crystal Dragon** (Saber3D) | Top of MakerWorld's most-downloaded list, printed 148,185 times | 🐉 **Crystal Dragon**: our own version, made from scratch. MakerWorld blocks automated downloads, and the original isn't free to sell. |
+| **Flexi Fox Spirit** | MakerWorld's most-downloaded list | 🦊 **Flexi Fox**: our own version |
+| **Cute Mini Octopus** | MakerWorld's most-downloaded list | 🐙 **Mini Octopus**: our own version |
+| Flexi snakes and slugs, fidget spinners, spinning tops, block puzzles | See below | 🐍 Flexi Snake, 🪐 Spin Rings, 🌪️ Spinning Top, 🧊 Brain Cube |
+
+
 Research from December 2026, used to pick Han's toy line in `scripts/design-toys.mjs`.
 
 ## How the picks were made
@@ -65,3 +76,6 @@ Other ideas for later, also from the age 9 to 12 guides: name tags, backpack zip
 - [25 Best 3D Printing Projects for Middle School Students](https://www.starivertech.com.cn/25-best-3d-printing-projects-for-middle-school-students/)
 - [Home to Sight: Cool things to 3D print for teens](https://hometosight.com/cool-things-to-3d-print-for-teens/)
 - [Pixup: 15 Best 3D Print Ideas for Students](https://pixup3d.com/blog/15-best-3d-print-ideas-for-students/)
+- [3DBenchy license: public domain](https://www.3dbenchy.com/license/)
+- [3DBenchy official files (GitHub)](https://github.com/CreativeTools/3DBenchy)
+- [Wikipedia: 3DBenchy](https://en.wikipedia.org/wiki/3DBenchy)

@@ -33,69 +33,170 @@ function lathe(points) {
 
 const circle = (r, x = 0, y = 0) => CrossSection.circle(r, Q).translate([x, y]);
 
-// ---------- 🐍 Flexi Snake: print-in-place joints that bend side to side ----------
+// A flat shape from a list of [x, y] corners, in either winding order.
+function poly(pts) {
+  let area = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length];
+    area += x1 * y2 - x2 * y1;
+  }
+  return new CrossSection([area < 0 ? [...pts].reverse() : pts]);
+}
+// The same shape mirrored to the other side (y → -y) when s = -1.
+const side = (pts, s) => poly(pts.map(([x, y]) => [x, s * y]));
+
+// ---------- Print-in-place joints (used by the snake, dragon, fox and octopus) ----------
 // Each joint is a "diamond" pin (fat in the middle) inside a matching socket with a gap all
 // around, so the pin can't fall out but turns freely. A wedge-shaped slot lets the neck swing.
-function flexiSnake() {
-  const H = 7;            // how tall the snake is
-  const P = 15;           // distance from one joint to the next
-  const R = 6;            // half the body width (and the socket's outside radius)
-  const GAP = 0.6;        // space between neighbors so they don't stick together
-  const CLEAR = 0.45;     // space around the pin inside its socket
-  const PIN_END = 1.9, PIN_MID = 2.75; // pin radius at the top/bottom and in the middle
-  const NECK = 1.2;       // half the neck's width
-  const WEDGE = 40;       // how wide the socket's slot opens (degrees each side)
-  const SEGMENTS = 9;     // body pieces between the head and the tail
-  const WIGGLE = 9;       // printed in a gentle S-curve (degrees at each joint)
+// A piece is built facing +x: its pin (if any) is at (0, 0) and its body runs back toward -x.
+const BIG = { H: 7, R: 6, GAP: 0.6, CLEAR: 0.45, PIN_END: 1.9, PIN_MID: 2.75, NECK: 1.2, WEDGE: 50 };
+const SMALL = { H: 6, R: 4.5, GAP: 0.6, CLEAR: 0.45, PIN_END: 1.5, PIN_MID: 2.2, NECK: 1.0, WEDGE: 50 };
 
+function jointKit(J) {
+  const { H, R, GAP, CLEAR, PIN_END, PIN_MID, NECK, WEDGE } = J;
   const pin = lathe([[0, 0], [PIN_END, 0], [PIN_MID, H / 2], [PIN_END, H], [0, H]]);
   const hole = lathe([[0, -1], [PIN_END + CLEAR, -1], [PIN_END + CLEAR, 0],
     [PIN_MID + CLEAR, H / 2], [PIN_END + CLEAR, H], [PIN_END + CLEAR, H + 1], [0, H + 1]]);
-  const far = R * 3;
-  const w = (WEDGE * Math.PI) / 180;
-  const slot = new CrossSection([[[0, 0], [-far * Math.cos(w), far * Math.sin(w)], [-far * Math.cos(w), -far * Math.sin(w)]]])
-    .intersect(circle(R + 1))
-    .extrude(H + 2).translate([0, 0, -1]);
-
-  // A socket at local (-P, 0) that the next piece's pin sits in.
-  const socketCut = hole.add(slot).translate([-P, 0, 0]);
-  // The front of a piece: a pin at (0,0) on a neck, with the body cut back to clear the socket.
-  const frontClear = circle(R + GAP).extrude(H + 2).translate([0, 0, -1]);
+  const w = (WEDGE * Math.PI) / 180, far = R * 3;
+  const slot = poly([[0, 0], [-far * Math.cos(w), far * Math.sin(w)], [-far * Math.cos(w), -far * Math.sin(w)]])
+    .intersect(circle(R + 1)).extrude(H + 2).translate([0, 0, -1]);
+  const socketCut = hole.add(slot);
+  const frontClear = circle(R + GAP).extrude(H + 20).translate([0, 0, -1]);
   const neck = Manifold.cube([R + GAP + 1.5, NECK * 2, H]).translate([-(R + GAP + 1.5), -NECK, 0]);
+  return {
+    J,
+    // Give a piece a pin at its front (0, 0).
+    withPin: (m) => m.subtract(frontClear).add(neck).add(pin),
+    // Cut a socket into a piece at (x, y), its slot opening toward `deg` + 180°.
+    withSocket: (m, x, y, deg = 0) => m.subtract(socketCut.rotate([0, 0, deg]).translate([x, y, 0])),
+  };
+}
 
-  function piece(kind) {
-    let outline;
-    if (kind === "head") {
-      // A round head out front with a body back to the first socket.
-      outline = CrossSection.hull([circle(9, 6, 0), circle(R, -P, 0)]);
-    } else if (kind === "tail") {
-      outline = CrossSection.hull([circle(R, 0, 0), circle(R - 1, -10, 0), circle(1.6, -34, 0)]);
-    } else {
-      outline = CrossSection.hull([circle(R, 0, 0), circle(R, -P, 0)]);
-    }
-    let m = outline.extrude(H);
-    if (kind !== "head") m = m.subtract(frontClear).add(neck).add(pin);
-    if (kind !== "tail") m = m.subtract(socketCut);
-    if (kind === "head") {
-      // Two eyes (little dimples on top) and a smile groove.
-      const eye = Manifold.cylinder(1.2, 1.7, 1.7, 48).translate([0, 0, H - 1]);
-      m = m.subtract(eye.translate([9, 4.2, 0])).subtract(eye.translate([9, -4.2, 0]));
-    }
-    return m;
-  }
-
-  // Chain the pieces: each one hangs off the previous piece's socket, turned a little.
-  const parts = [];
-  let x = 0, y = 0, heading = 0;
-  const kinds = ["head", ...Array(SEGMENTS).fill("body"), "tail"];
-  kinds.forEach((kind, i) => {
-    parts.push(piece(kind).rotate([0, 0, heading]).translate([x, y, 0]));
-    // Move to this piece's socket, then turn for the next piece.
+// Place a chain of pieces. Each piece is { m, back } where `back` is its socket for the next
+// piece, in its own coordinates ([x, y]); the first piece goes at (x, y) facing `heading` degrees,
+// and each next piece turns by turns[i] degrees.
+function chain(pieces, x, y, heading, turns = []) {
+  const out = [];
+  pieces.forEach((p, i) => {
+    out.push(p.m.rotate([0, 0, heading]).translate([x, y, 0]));
+    if (!p.back) return;
     const a = (heading * Math.PI) / 180;
-    x -= P * Math.cos(a);
-    y -= P * Math.sin(a);
-    heading += WIGGLE * (Math.floor(i / 3) % 2 ? -1 : 1);
+    x += p.back[0] * Math.cos(a) - p.back[1] * Math.sin(a);
+    y += p.back[0] * Math.sin(a) + p.back[1] * Math.cos(a);
+    heading += turns[i] || 0;
   });
+  return out;
+}
+
+// A plain body piece: pin in front, socket P mm behind, `bulge` = extra width in the middle.
+function bodyPiece(kit, P, { bulge = 0, extras = [], last = false, tail = null } = {}) {
+  const { R, H } = kit.J;
+  let outline;
+  if (tail) outline = CrossSection.hull([circle(R, 0, 0), circle(tail.mid, -tail.len * 0.4, 0), circle(tail.tip, -tail.len, 0)]);
+  else {
+    outline = CrossSection.hull([circle(R, 0, 0), circle(R + bulge, -P / 2, 0), circle(R, -P, 0)]);
+    // Near the back joint, stay inside the socket's circle or a 60° fan pointing forward,
+    // so the next piece can swing without bumping a wide body (matters for fat tail pieces).
+    const fan = poly([[-P, 0], [-P + 60 * Math.cos(Math.PI / 3), 60 * Math.sin(Math.PI / 3)], [-P + 60, 0], [-P + 60 * Math.cos(Math.PI / 3), -60 * Math.sin(Math.PI / 3)]]);
+    outline = outline.intersect(fan.add(circle(R, -P, 0)));
+  }
+  let m = outline.extrude(H);
+  for (const e of extras) m = m.add(e);
+  m = kit.withPin(m);
+  if (!last && !tail) m = kit.withSocket(m, -P, 0);
+  return { m, back: last || tail ? null : [-P, 0] };
+}
+
+// A wiggly up-and-down pattern of turns for printing in a gentle S-curve.
+const wiggle = (n, deg) => Array.from({ length: n }, (_, i) => deg * (Math.floor(i / 3) % 2 ? -1 : 1));
+
+// ---------- 🐍 Flexi Snake ----------
+function flexiSnake() {
+  const kit = jointKit(BIG), { H, R } = BIG, P = 15;
+  let head = CrossSection.hull([circle(9, 6, 0), circle(R, -P, 0)]).extrude(H);
+  const eye = Manifold.cylinder(1.2, 1.7, 1.7, 48).translate([0, 0, H - 1]);
+  head = kit.withSocket(head.subtract(eye.translate([9, 4.2, 0])).subtract(eye.translate([9, -4.2, 0])), -P, 0);
+  const pieces = [{ m: head, back: [-P, 0] }];
+  for (let i = 0; i < 9; i++) pieces.push(bodyPiece(kit, P));
+  pieces.push(bodyPiece(kit, P, { tail: { mid: R - 1, tip: 1.6, len: 34 } }));
+  return chain(pieces, 0, 0, 0, wiggle(11, 9));
+}
+
+// ---------- 🐉 Crystal Dragon: like the famous articulated crystal dragons ----------
+// Faceted crystal spikes down its back, horns, 4 legs, two big wings, and a spiky tail.
+function crystalDragon() {
+  const kit = jointKit(BIG), { H, R } = BIG, P = 15;
+  const crystal = (x, h, r = 3.2) => Manifold.cylinder(h, r, 0, 4).rotate([0, 0, 45]).translate([x, 0, H]);
+  // Head: wide skull, long snout, horns sweeping back, eye dimples, nostrils.
+  let head = CrossSection.hull([circle(8.5, 4, 0), circle(5, 18, 0), circle(R, -P, 0)]).extrude(H);
+  for (const s of [1, -1]) {
+    head = head.add(side([[2, 6], [-8, 13], [-3, 5.5]], s).extrude(H));
+    head = head.add(Manifold.cylinder(7, 2.2, 0, 4).translate([-1, s * 4.5, H]));                 // horn crystals
+    head = head.subtract(Manifold.cylinder(1.2, 1.8, 1.8, 48).translate([8, s * 4.6, H - 1]));    // eyes
+    head = head.subtract(Manifold.cylinder(1.2, 0.8, 0.8, 24).translate([19, s * 2.2, H - 1]));   // nostrils
+  }
+  head = kit.withSocket(head.add(crystal(-6, 5, 2.6)), -P, 0);
+  const pieces = [{ m: head, back: [-P, 0] }];
+  const leg = (s) => side([[-5.5, 0], [-9.5, 0], [-12, 15], [-6, 15]], s).add(circle(3.2, -9, s * 15)).extrude(H - 1.5);
+  // Wings: thin bat-style wings that sweep back, joined to the body only at their root.
+  const wing = (s) => {
+    const pts = [[-4, 7], [-4, 16], [2, 30], [-6, 44], [-14, 36], [-20, 40], [-24, 30], [-30, 32], [-30, 22], [-11, 9], [-11, 7]];
+    return side(pts, s).extrude(2.4).add(Manifold.cube([7, 4, H]).translate([-11, s > 0 ? 5 : -9, 0]));
+  };
+  for (let i = 0; i < 9; i++) {
+    const extras = [crystal(-P / 2, 6 - Math.abs(i - 2) * 0.4)];
+    if (i === 1 || i === 5) extras.push(leg(1), leg(-1));
+    if (i === 2) extras.push(wing(1), wing(-1));
+    pieces.push(bodyPiece(kit, P, { extras }));
+  }
+  // Tail with an arrowhead tip.
+  const tip = poly([[-30, 0], [-40, 6], [-44, 0], [-40, -6]]).extrude(H - 2);
+  pieces.push(bodyPiece(kit, P, { tail: { mid: R - 1, tip: 1.8, len: 32 }, extras: [tip, crystal(-12, 4, 2.4)] }));
+  return chain(pieces, 0, 0, 0, wiggle(11, 7));
+}
+
+// ---------- 🦊 Flexi Fox: like the popular flexi foxes ----------
+function flexiFox() {
+  const kit = jointKit(BIG), { H, R } = BIG, P = 15;
+  // Head: pointy snout, big ears standing up, eyes and a nose.
+  let head = CrossSection.hull([circle(9, 2, 0), circle(2.5, 17, 0), circle(R, -P, 0)]).extrude(H);
+  for (const s of [1, -1]) {
+    head = head.add(side([[-6, 3], [2, 4], [-6, 13]], s).extrude(H + 5, 0, 0, 0.35)); // ears taper upward
+    head = head.subtract(Manifold.cylinder(1.2, 1.6, 1.6, 48).translate([7, s * 4, H - 1]));
+  }
+  head = head.add(Manifold.sphere(2, 32).translate([17, 0, H - 1]).intersect(Manifold.cube([10, 10, 10]).translate([12, -5, H - 1])));
+  head = kit.withSocket(head, -P, 0);
+  const pieces = [{ m: head, back: [-P, 0] }];
+  const leg = (s) => side([[-5, 0], [-10, 0], [-10, 14], [-5, 14]], s).add(circle(3, -7.5, s * 14.5)).extrude(H - 1.5);
+  for (let i = 0; i < 5; i++) {
+    const extras = i === 0 || i === 3 ? [leg(1), leg(-1)] : [];
+    pieces.push(bodyPiece(kit, P, { extras }));
+  }
+  // A big bushy tail: three fat pieces, then a pointed tip.
+  for (let i = 0; i < 3; i++) pieces.push(bodyPiece(kit, 17, { bulge: 3 + i * 1.2 }));
+  pieces.push(bodyPiece(kit, 17, { tail: { mid: 8, tip: 1.5, len: 26 } }));
+  return chain(pieces, 0, 0, 0, wiggle(10, 6));
+}
+
+// ---------- 🐙 Mini Octopus: like the famous cute mini octopus ----------
+// A round head with 8 bendy tentacles, each made of 4 jointed pieces.
+function miniOctopus() {
+  const kit = jointKit(SMALL), { H, R } = SMALL;
+  const HEAD = 15, TAB = HEAD + 3.5; // head radius, and where the tentacle sockets sit
+  // Dome head on a flat base, with tabs around it holding the sockets.
+  let head = lathe([[0, 0], [HEAD, 0], [HEAD, 3], [HEAD - 2, 9], [HEAD - 6, 15], [0, 18]]);
+  for (let k = 0; k < 8; k++) head = head.add(Manifold.hull([
+    Manifold.cylinder(H, R, R, Q).translate([TAB, 0, 0]), Manifold.cylinder(H, R, R, Q).translate([HEAD - 6, 0, 0]),
+  ]).rotate([0, 0, k * 45 + 22.5]));
+  for (let k = 0; k < 8; k++) head = kit.withSocket(head, TAB * Math.cos(((k * 45 + 22.5) * Math.PI) / 180), TAB * Math.sin(((k * 45 + 22.5) * Math.PI) / 180), k * 45 + 22.5 + 180);
+  for (const s of [1, -1]) head = head.subtract(Manifold.sphere(1.8, 32).translate([5, s * 4.5, 15.5]));
+  const parts = [head];
+  for (let k = 0; k < 8; k++) {
+    const deg = k * 45 + 22.5, a = (deg * Math.PI) / 180;
+    const pieces = [bodyPiece(kit, 11), bodyPiece(kit, 10), bodyPiece(kit, 10), bodyPiece(kit, 10, { tail: { mid: R - 1, tip: 1.2, len: 16 } })];
+    // The tentacle's first pin sits in the socket, pointing back toward the head.
+    parts.push(...chain(pieces, TAB * Math.cos(a), TAB * Math.sin(a), deg + 180, [4, 5, 6]));
+  }
   return parts;
 }
 
@@ -310,7 +411,21 @@ function save3mf(id, meta, parts) {
   for (let i = 0; i < parts.length; i++)
     for (let j = i + 1; j < parts.length; j++)
       if (parts[i].intersect(parts[j]).volume() > 1e-6) ok = false;
-  console.log(`${id}.3mf  ${parts.length} part(s)  ${size} mm  ~${grams} g  ~${minutes} min  ${ok ? "solid, parts apart ✓" : "⚠️ PARTS TOUCH OR BROKEN"}`);
+  // ...and at least 0.3 mm apart: slide each neighbor 0.3 mm in 8 directions and check again.
+  let tight = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const bi = parts[i].boundingBox();
+    for (let j = i + 1; j < parts.length; j++) {
+      const bj = parts[j].boundingBox();
+      if (bi.min[0] > bj.max[0] + 1 || bj.min[0] > bi.max[0] + 1 || bi.min[1] > bj.max[1] + 1 || bj.min[1] > bi.max[1] + 1) continue;
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        if (parts[i].intersect(parts[j].translate([0.3 * Math.cos(a), 0.3 * Math.sin(a), 0])).volume() > 1e-6) { tight++; if (process.env.DEBUG) { const x = parts[i].intersect(parts[j].translate([0.3 * Math.cos(a), 0.3 * Math.sin(a), 0])).boundingBox(); console.log(`  too close: part ${i} and part ${j} near`, x.min.map((v) => v.toFixed(1)).join(','), 'to', x.max.map((v) => v.toFixed(1)).join(',')); } break; }
+      }
+    }
+  }
+  if (tight) ok = false;
+  console.log(`${id}.3mf  ${parts.length} part(s)  ${size} mm  ~${grams} g  ~${minutes} min  ${ok ? "solid, parts ≥0.3 mm apart ✓" : `⚠️ PARTS TOUCH, TOO CLOSE (${tight} pairs) OR BROKEN`}`);
 }
 
 const today = new Date().toISOString().slice(0, 10);
@@ -319,7 +434,10 @@ const base = { Designer: "Han", License: "Han's own design", CreationDate: today
 if (!cubeIsSolvable()) throw new Error("Brain Cube pieces don't make a cube!");
 console.log("Brain Cube: solvable ✓");
 
-save3mf("snake", { ...base, Title: "Flexi Snake", Description: "Print-in-place articulated snake. 11 pieces joined by captive pins." }, flexiSnake());
-save3mf("rings", { ...base, Title: "Spin Rings", Description: "Print-in-place fidget: four nested rings that spin around each other." }, spinRings());
-save3mf("top", { ...base, Title: "Spinning Top", Description: "Printed upside down: handle on the bed, point up. No supports." }, spinningTop());
-save3mf("cube", { ...base, Title: "Brain Cube", Description: "7 pieces that fit together into a 45 mm cube.", split: true }, brainCube());
+if (!process.env.ONLY || process.env.ONLY === "snake") save3mf("snake", { ...base, Title: "Flexi Snake", Description: "Print-in-place articulated snake. 11 pieces joined by captive pins." }, flexiSnake());
+if (!process.env.ONLY || process.env.ONLY === "dragon") save3mf("dragon", { ...base, Title: "Crystal Dragon", Description: "Print-in-place articulated dragon with crystal spikes, horns, legs and wings." }, crystalDragon());
+if (!process.env.ONLY || process.env.ONLY === "fox") save3mf("fox", { ...base, Title: "Flexi Fox", Description: "Print-in-place articulated fox with a big bushy tail." }, flexiFox());
+if (!process.env.ONLY || process.env.ONLY === "octopus") save3mf("octopus", { ...base, Title: "Mini Octopus", Description: "Print-in-place octopus: a dome head with 8 bendy tentacles." }, miniOctopus());
+if (!process.env.ONLY || process.env.ONLY === "rings") save3mf("rings", { ...base, Title: "Spin Rings", Description: "Print-in-place fidget: four nested rings that spin around each other." }, spinRings());
+if (!process.env.ONLY || process.env.ONLY === "top") save3mf("top", { ...base, Title: "Spinning Top", Description: "Printed upside down: handle on the bed, point up. No supports." }, spinningTop());
+if (!process.env.ONLY || process.env.ONLY === "cube") save3mf("cube", { ...base, Title: "Brain Cube", Description: "7 pieces that fit together into a 45 mm cube.", split: true }, brainCube());

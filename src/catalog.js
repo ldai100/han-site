@@ -16,16 +16,42 @@
 // - grams:        the filament weight Bambu Studio shows after slicing
 // - colors:       which colors this toy can be printed in (ids from COLORS below)
 export const TOYS = [
+  // ---- The world's most printed 3D model, downloaded from its official site ----
+  // 3DBenchy (3dbenchy.com) is in the public domain: free to print, share and sell.
+  // Its model is big (11 MB), so the shop shows pictures (`npm run pictures`) and the model
+  // lives with the print files.
+  { id: "benchy", name: "Benchy Boat", emoji: "🚤", price: 100, about: "The most 3D-printed boat in the world. It floats!",
+    model: "/print-files/benchy.stl", file: "benchy.3mf", pictures: true, printMinutes: 20, grams: 12,
+    colors: ["red", "blue", "yellow", "green", "purple", "black", "white"],
+    source: { site: "3DBenchy.com", url: "https://www.3dbenchy.com/", designer: "Creative Tools (Daniel Norée & Paulo Kiefe)",
+              license: "Public domain", commercialUse: true },
+    settings: { notes: "Print upright as it comes. No supports. It's the classic printer test, so it shows off how good the X2D is." } },
+
   // ---- Han's toy line: our own designs, made by `npm run design` (scripts/design-toys.mjs) ----
   // Each one is a kind of print kids love most (flexi animals, fidget rings, spinning tops,
   // block puzzles), designed from scratch, so there's no license to worry about.
   // printMinutes and grams are the design script's estimates; replace them with
   // Bambu Studio's numbers after the first real slice.
   { id: "snake", name: "Flexi Snake", emoji: "🐍", price: 200, about: "11 wiggly pieces, printed already joined together!",
-    model: "/models/snake.stl", file: "snake.3mf", printMinutes: 49, grams: 13,
+    model: "/models/snake.stl", file: "snake.3mf", printMinutes: 48, grams: 12,
     colors: ["green", "yellow", "red", "purple", "blue", "black"],
     source: { designer: "Han", license: "Han's own design", commercialUse: true },
     settings: { notes: "Print-in-place: the joints are printed already together. Don't move the pieces apart in the slicer. After printing, gently bend each joint to break it free. The first layer must be clean, so wipe the plate first." } },
+  { id: "dragon", name: "Crystal Dragon", emoji: "🐉", price: 300, about: "Wings, horns and crystal spikes. Every joint bends!",
+    model: "/models/dragon.stl", file: "dragon.3mf", printMinutes: 60, grams: 19,
+    colors: ["purple", "blue", "green", "red", "black", "white"],
+    source: { designer: "Han", license: "Han's own design (inspired by the famous articulated crystal dragons)", commercialUse: true },
+    settings: { notes: "Print-in-place: 11 pieces print already joined. Don't move them apart in the slicer. Gently bend each joint after printing to free it. The wings are thin (2.4 mm), so peel it off the plate slowly." } },
+  { id: "fox", name: "Flexi Fox", emoji: "🦊", price: 200, about: "A bendy fox with a big bushy tail.",
+    model: "/models/fox.stl", file: "fox.3mf", printMinutes: 50, grams: 14,
+    colors: ["red", "yellow", "white", "black"],
+    source: { designer: "Han", license: "Han's own design (inspired by the popular flexi foxes)", commercialUse: true },
+    settings: { notes: "Print-in-place: 10 pieces print already joined. Gently bend each joint after printing to free it." } },
+  { id: "octopus", name: "Mini Octopus", emoji: "🐙", price: 300, about: "8 wiggly tentacles that all bend!",
+    model: "/models/octopus.stl", file: "octopus.3mf", printMinutes: 102, grams: 23,
+    colors: ["purple", "red", "blue", "green", "yellow"],
+    source: { designer: "Han", license: "Han's own design (inspired by the famous cute mini octopus)", commercialUse: true },
+    settings: { notes: "Print-in-place: 33 pieces print already joined (a head and 8 tentacles of 4 pieces). Gently bend every joint after printing to free it. Needs a clean plate for a good first layer." } },
   { id: "rings", name: "Spin Rings", emoji: "🪐", price: 200, about: "Four rings inside each other. Spin them!",
     model: "/models/rings.stl", file: "rings.3mf", printMinutes: 47, grams: 17,
     colors: ["blue", "purple", "red", "green", "yellow", "white"],
