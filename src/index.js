@@ -58,6 +58,7 @@ export default {
           // Licensed models stay private: the shop gets pictures instead of the model file.
           model: t.pictures ? null : t.model,
           pictures: t.pictures && t.model ? `/toy-pictures/${t.id}` : null,
+          thumb: t.model ? `/toy-pictures/${t.id}-thumb.png` : null,
           credit: t.source && t.source.site
             ? { designer: t.source.designer, site: t.source.site, url: t.source.url, license: t.source.license }
             : t.source ? { designer: t.source.designer } : null,

@@ -27,6 +27,26 @@ export const TOYS = [
               license: "Public domain", commercialUse: true },
     settings: { notes: "Print upright as it comes. No supports. It's the classic printer test, so it shows off how good the X2D is." } },
 
+  // ---- Famous open-license toys by DrLex, downloaded from his GitHub ----
+  // Free to print and sell IF we credit him: on the shop page (the credit line under the
+  // preview does this) AND on a paper card that goes with every toy (`card`, a PDF from his
+  // repo that is put in every print package).
+  { id: "flexirex", name: "Flexi Rex", emoji: "🦖", price: 200, about: "The famous bendy T-rex! Every joint moves.",
+    model: "/models/flexirex.stl", file: null, printMinutes: 50, grams: 22,
+    colors: ["green", "red", "blue", "yellow", "purple", "black", "white"],
+    source: { site: "GitHub", url: "https://github.com/DrLex0/print3D-FlexiRex",
+              designer: "DrLex (Flexi Rex with stronger links, based on Flexi Rex by Kirbs)",
+              license: "CC BY-SA 4.0", commercialUse: true, card: "/credits/flexirex-card.pdf",
+              attribution: "Flexi Rex with stronger links by DrLex, https://github.com/DrLex0/print3D-FlexiRex, CC BY-SA 4.0, based on Flexi Rex by Kirbs" },
+    settings: { walls: 3, infill: "15% grid", notes: "Print-in-place: comes off the plate already able to move. The designer's settings: 0.2 mm layers, 3 walls, 15% infill (more makes the head too heavy), 5 top and 4 bottom layers, no supports. Put the printed credit card in the bag with the toy: the license requires it." } },
+  { id: "flexi-octopus", name: "Flexi Octopus", emoji: "🐙", price: 300, about: "The famous funny octopus with 8 wiggly legs.",
+    model: "/print-files/flexi-octopus.stl", file: null, pictures: true, printMinutes: 60, grams: 27,
+    colors: ["purple", "red", "blue", "green", "yellow", "white"],
+    source: { site: "GitHub", url: "https://github.com/DrLex0/print3d-funny-flexi-octopus", designer: "DrLex (Funny Flexi Octopus)",
+              license: "CC BY 4.0", commercialUse: true, card: "/credits/flexi-octopus-card.pdf",
+              attribution: "Funny Flexi Octopus by DrLex, https://github.com/DrLex0/print3d-funny-flexi-octopus, CC BY 4.0" },
+    settings: { walls: 3, notes: "Print-in-place, no supports. The designer's settings: 3 walls, 0.2 mm layers (0.15 mm is smoother). Wiggle each leg joint loose after printing. Put the printed credit card in the bag with the toy: the license requires it." } },
+
   // ---- Han's toy line: our own designs, made by `npm run design` (scripts/design-toys.mjs) ----
   // Each one is a kind of print kids love most (flexi animals, fidget rings, spinning tops,
   // block puzzles), designed from scratch, so there's no license to worry about.

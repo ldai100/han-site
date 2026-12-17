@@ -1,4 +1,4 @@
-// Renders shop pictures (one per color) for toys whose 3D models must stay private
+// Renders a small card picture for every toy, plus big pictures (one per color) for toys whose 3D models must stay private
 // (MakerWorld licenses don't allow sharing the model files, but pictures are fine).
 //
 // Run: npm run pictures
@@ -21,8 +21,8 @@ const PAGE = `<!DOCTYPE html><html><head>
 <script type="importmap">{ "imports": { "three": "/vendor/three.module.min.js" } }</script>
 <script type="module">
   import { renderToyPicture } from "/render-toy.js";
-  window.renderOne = async (model, hex) => {
-    const blob = await renderToyPicture(model, hex, { size: 800 });
+  window.renderOne = async (model, hex, size) => {
+    const blob = await renderToyPicture(model, hex, { size });
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let s = ""; for (const b of bytes) s += String.fromCharCode(b);
     return btoa(s);
@@ -62,15 +62,19 @@ try {
   for (let i = 0; i < 40 && !(await run("window.ready === true")).result?.result?.value; i++) await sleep(250);
 
   await mkdir(OUT, { recursive: true });
-  for (const toy of TOYS.filter((t) => t.pictures && t.model)) {
-    for (const colorId of toy.colors) {
-      const color = COLORS.find((c) => c.id === colorId);
-      const r = await run(`renderOne(${JSON.stringify(toy.model)}, ${JSON.stringify(color.hex)})`);
-      const b64 = r.result?.result?.value;
-      if (!b64) throw new Error(`Couldn't render ${toy.id} in ${colorId}: ${JSON.stringify(r.result?.exceptionDetails?.exception?.description || r)}`);
-      await writeFile(join(OUT, `${toy.id}-${colorId}.png`), Buffer.from(b64, "base64"));
-      console.log(`toy-pictures/${toy.id}-${colorId}.png`);
-    }
+  const render = async (toy, colorId, size, name) => {
+    const color = COLORS.find((c) => c.id === colorId);
+    const r = await run(`renderOne(${JSON.stringify(toy.model)}, ${JSON.stringify(color.hex)}, ${size})`);
+    const b64 = r.result?.result?.value;
+    if (!b64) throw new Error(`Couldn't render ${toy.id} in ${colorId}: ${JSON.stringify(r.result?.exceptionDetails?.exception?.description || r)}`);
+    await writeFile(join(OUT, name), Buffer.from(b64, "base64"));
+    console.log(`toy-pictures/${name}`);
+  };
+  for (const toy of TOYS.filter((t) => t.model)) {
+    // Every toy gets a small picture for its card in the toy list.
+    await render(toy, toy.colors[0], 240, `${toy.id}-thumb.png`);
+    // Toys whose model stays private also get a big picture in every color.
+    if (toy.pictures) for (const colorId of toy.colors) await render(toy, colorId, 800, `${toy.id}-${colorId}.png`);
   }
   ws.close();
 } finally {

@@ -8,6 +8,8 @@
 | **Articulated Crystal Dragon** (Saber3D) | Top of MakerWorld's most-downloaded list, printed 148,185 times | 🐉 **Crystal Dragon**: our own version, made from scratch. MakerWorld blocks automated downloads, and the original isn't free to sell. |
 | **Flexi Fox Spirit** | MakerWorld's most-downloaded list | 🦊 **Flexi Fox**: our own version |
 | **Cute Mini Octopus** | MakerWorld's most-downloaded list | 🐙 **Mini Octopus**: our own version |
+| **Flexi Rex** (Kirbs, improved by DrLex) | "Joined the club of things anyone having bought a 3D printer ought to print at least once" | 🦖 **Flexi Rex**: the real model, from DrLex's GitHub (CC BY-SA 4.0). Credited in the shop, with his credit card in every print package. |
+| **Funny Flexi Octopus** (DrLex, the open version of the famous cute mini octopus) | One of the best-known print-in-place toys | 🐙 **Flexi Octopus**: the real model, from DrLex's GitHub (CC BY 4.0). Credited the same way. |
 | Flexi snakes and slugs, fidget spinners, spinning tops, block puzzles | See below | 🐍 Flexi Snake, 🪐 Spin Rings, 🌪️ Spinning Top, 🧊 Brain Cube |
 
 
@@ -79,3 +81,5 @@ Other ideas for later, also from the age 9 to 12 guides: name tags, backpack zip
 - [3DBenchy license: public domain](https://www.3dbenchy.com/license/)
 - [3DBenchy official files (GitHub)](https://github.com/CreativeTools/3DBenchy)
 - [Wikipedia: 3DBenchy](https://en.wikipedia.org/wiki/3DBenchy)
+- [Flexi Rex with stronger links by DrLex (GitHub)](https://github.com/DrLex0/print3D-FlexiRex)
+- [Funny Flexi Octopus by DrLex (GitHub)](https://github.com/DrLex0/print3d-funny-flexi-octopus)

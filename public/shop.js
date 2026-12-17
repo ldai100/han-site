@@ -81,8 +81,8 @@ function showColorsFor(toy) {
 
 function buildPickers() {
   for (const t of catalog.toys) {
-    const face = t.pictures && t.colors.length
-      ? Object.assign(document.createElement("img"), { className: "toy-thumb", src: `${t.pictures}-${t.colors[0]}.png`, alt: "" })
+    const face = t.thumb
+      ? Object.assign(document.createElement("img"), { className: "toy-thumb", src: t.thumb, alt: "", loading: "lazy" })
       : span("emoji-big", t.emoji);
     makeChoice($("toys"), t, "toyId", [
       face, span("name", t.name), span("small", t.about),
