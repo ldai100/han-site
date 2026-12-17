@@ -2,7 +2,19 @@
 
 Research from December 2026, used to pick Han's toy line in `scripts/design-toys.mjs`.
 
-No source ranks prints by age with real numbers. These picks come from guides written for ages 9 to 12 and from what sellers of kids' prints offer most, with the reasons given below.
+## How the picks were made
+
+1. **Measured popularity.** Print and download counts on the big model sites:
+   - MakerWorld is the largest model site by traffic in 2026. Its "Most downloaded" collection is led by articulated toys: Saber3D's Articulated Crystal Dragon, a Flexi Fox Spirit, a cute mini octopus and a little white dragon.
+   - The Crystal Dragon alone has been printed **148,185 times**, more than any other toy in that article's list. Fidget cubes, articulated dragons and flexi animals are named as the most-printed toy designs.
+   - On Thingiverse, a spinning top has 439 makes, and a print-in-place spinner has 281 remixes.
+   - Creality's toy ranking puts **articulated figures first**, with **fidget toys** and **puzzle boxes** close behind.
+2. **Narrowed to ages 9 to 13.** No site counts downloads by age, and no survey of kids this age exists. To narrow the list, I used kids' printing guides written for ages 9 to 12:
+   - They list articulated animals as a quick win for beginners.
+   - They also suggest board-game and puzzle pieces, marble mazes and zipper pulls.
+   - They observe that kids this age gravitate to things they can **move, collect, personalize or paint**.
+   - An Etsy reviewer's 10-year-old loved a flexi snake.
+3. **Result.** The top categories by measured counts that also fit ages 9 to 13 are articulated animals, fidget spinners, spinning tops and puzzles. Han's toy line has one original design in each category, not a copy of any listed model.
 
 | What kids this age like | Evidence | Han's design |
 |---|---|---|
@@ -22,3 +34,8 @@ Other ideas for later, also from the age 9 to 12 guides: name tags, backpack zip
 - [Flashforge: Top 10 3D Printed Fidget Toys](https://www.flashforge.com/blogs/news/top-10-3d-printed-fidget-toys-you-can-make-with-your-3d-printer)
 - [3DSourced: 3D Printed Fidget Toys](https://www.3dsourced.com/guides/3d-printed-fidget-toys/)
 - [Etsy: Articulated flexi dragon listing](https://www.etsy.com/listing/1141308121/articulated-3d-printed-dragon-flexi)
+- [MakerWorld: Most downloaded collection](https://makerworld.com/en/collections/15531473-most-downloaded)
+- [3D-Printed.org: 15 Must-Print 3D Printed Toys (print counts)](https://www.3d-printed.org/d-printed-toys/)
+- [Creality: Best Toys to 3D Print for Kids and Adults](https://www.creality.com/blog/best-toys-to-3d-print-for-kids-and-adults)
+- [Fabbaloo: Most popular 3D model repository in 2026](https://www.fabbaloo.com/news/what-is-the-most-popular-3d-model-repository-in-2026)
+- [Pixup: 20 Best 3D Print Ideas for Kids](https://pixup3d.com/blog/best-3d-print-ideas-for-kids/)
