@@ -20,7 +20,12 @@ Research from December 2026, used to pick Han's toy line in `scripts/design-toys
    - **Collectibles** and hobby play are driving growth.
    - Teens 12 to 17 are the fastest-growing group receiving toys.
    - Circana's public reports don't split out ages 8 to 12; that cut is in its paid data.
-4. **Result.** The top categories by measured counts that also fit ages 9 to 13 are articulated animals, fidget spinners, spinning tops and puzzles. Han's toy line has one original design in each category, not a copy of any listed model.
+4. **What sells to kids this age (Amazon).** Amazon shows sales for 3D-printed toys:
+   - Articulated dragons carry "Best Seller" badges, including #1 in Kids' Play Fantastic Creature Figures.
+   - A 24-pack of mini articulated dragons shows **600+ bought in the past month**, and a dragon-egg fidget **500+**.
+   - Articulated dragons are sold as "fidgets for kids 8-12."
+   - This is the closest measured, age-targeted data I found. It confirms articulated fidget animals as the top 3D-printed toy for this age.
+5. **Result.** The top categories by measured counts that also fit ages 9 to 13 are articulated animals, fidget spinners, spinning tops and puzzles. Han's toy line has one original design in each category, not a copy of any listed model.
 
 | What kids this age like | Evidence | Han's design |
 |---|---|---|
@@ -49,3 +54,5 @@ Other ideas for later, also from the age 9 to 12 guides: name tags, backpack zip
 - [The Toy Book: Circana US toy industry 2026](https://toybook.com/circana-u-s-toy-industry-2026-news/)
 - [Toy Association: Circana global toy sales, first half of 2026](https://www.toyassociation.org/ta/PressRoom2/News/2026-News/circana-global-toy-sales-climb-14-in-first-half-of-2026.aspx)
 - [Chain Store Age: Circana toy unit sales 2026](https://chainstoreage.com/circana-toy-unit-sales-increase-5-start-2026)
+- [Amazon: 3D printed articulated dragon toys (best-seller badges, monthly sales)](https://www.amazon.com/3d-printed-articulated-toys-dragons/s?k=3d+printed+articulated+toys+dragons)
+- [Amazon: Articulated dragon toy search](https://www.amazon.com/articulated-dragon-toy/s?k=articulated+dragon+toy)
