@@ -1,7 +1,7 @@
 #!/bin/bash
-# Slices every toy with Bambu Studio's own Bambu Lab X2D profile and prints time and grams,
-# so we know each one really prints on our printer. Also re-makes the ready-to-print projects
-# for the multi-color figures (public/print-files/*-x2d.gcode.3mf).
+# Slices the shop's figures with Bambu Studio's own Bambu Lab X2D profile, prints time and grams
+# (so we know they really print on our printer), and re-makes the ready-to-print projects
+# (public/print-files/*-x2d.gcode.3mf).
 # Needs Bambu Studio installed (brew install --cask bambu-studio). Run: npm run check-x2d
 H="$(cd "$(dirname "$0")/../.." && pwd)"
 T="${TMPDIR:-/tmp}/han-x2d"
@@ -25,12 +25,7 @@ slice() { # file process colors outdir [extra...]
   printf "%-28s %-10s %-14s %s g\n" "$(basename "$f")" "$r" "$tm" "$g"
 }
 
-PF="$H/public/print-files"; M="$H/public/models"
-for f in "$PF"/benchy.3mf "$PF"/flexi-octopus.stl "$M"/flexirex.stl "$PF"/rose.3mf "$PF"/gears.3mf "$PF"/gyro.3mf \
-         "$PF"/snake.3mf "$PF"/dragon.3mf "$PF"/fox.3mf "$PF"/octopus.3mf "$PF"/rings.3mf "$PF"/top.3mf "$PF"/cube.3mf \
-         "$M"/star.stl "$M"/spinner.stl; do
-  slice "$f" standard.json "#F2F2F2" "$T/out/$(basename "$f")"
-done
+PF="$H/public/print-files"
 slice "$H/incoming/dragon3d.3mf" figure.json "#B91C1C;#F5B82E" "$T/out/dragon3d" --export-3mf dragon3d-x2d.gcode.3mf
 slice "$H/incoming/deer3d.3mf" figure.json "#8B5A2B;#F3E6C8;#1F1F1F" "$T/out/deer3d" --export-3mf deer3d-x2d.gcode.3mf
 cp "$T/out/dragon3d/dragon3d-x2d.gcode.3mf" "$T/out/deer3d/deer3d-x2d.gcode.3mf" "$PF/" 2>/dev/null

@@ -3,9 +3,9 @@
 Sliced print files for each toy in the shop, ready to send to the Bambu Lab X2D.
 
 How to add one:
-1. Open the toy's 3D model (from `public/models/`, e.g. `star.stl`) in Bambu Studio and pick the **X2D** as the printer.
+1. `npm run check-x2d` makes the figures' ready-to-print X2D projects here automatically. For a new toy: open its `.3mf` in Bambu Studio and pick the **X2D** as the printer.
 2. Use the settings from `PRINT_DEFAULTS` and the toy's `settings` in `src/catalog.js`.
-3. Slice it, then **File → Export → Export plate sliced file**. Save it here, e.g. `star.gcode.3mf`.
+3. Slice it, then **File → Export → Export plate sliced file**. Save it here, e.g. `<toy>-x2d.gcode.3mf`.
 4. In `src/catalog.js`, set that toy's `file` to the file name, and copy the **print time** and **grams** Bambu Studio shows into `printMinutes` and `grams`.
 5. `npm run deploy`
 

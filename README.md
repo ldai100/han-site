@@ -85,7 +85,8 @@ src/
   catalog.js           ✏️ The shop menu: toys, prices, print files, filament colors and stock
   admin.html           Grown-up desk (bundled into the Worker, never public)
 migrations/          D1 database schema
-scripts/make-models.mjs  Generates the simple starter models (`npm run models`)
+scripts/design-figures.mjs  Sculpts the multi-color figures (`npm run figures`)
+scripts/x2d/             Slices them with the X2D profile (`npm run check-x2d`)
 wrangler.jsonc       Cloudflare config: domain, database, settings
 ```
 
@@ -142,17 +143,14 @@ Edit `src/catalog.js`, then `npm run deploy`. Don't change a toy's `id` after pe
 - **Sliced it?** Save the print file in `public/print-files/` and set the toy's `file`. New orders then include it in their print package.
 - **Where models come from**: Han can design them (e.g. in Tinkercad, free) or download them. Many downloaded models (e.g. from MakerWorld or Printables) don't allow selling prints. Check the license says commercial use is OK before charging for one.
 - Model files in `public/models/` can be downloaded by anyone who visits the site.
-- **Han's toy line** (Flexi Snake, Crystal Dragon, Flexi Fox, Mini Octopus, Spin Rings, Spinning Top, Brain Cube) is designed in code in `scripts/design-toys.mjs`, following the kinds of prints kids love most (see `docs/toy-research.md`). `npm run design` writes a `.3mf` for each into `incoming/` (checking every part is one solid piece, that print-in-place parts don't touch, and that the Brain Cube can be solved). `npm run import-toys` then makes the shop's STL in `public/models/` and copies each `.3mf` into `public/print-files/` for print packages. It also downloads the public-domain 3DBenchy boat from its official GitHub and renders its color pictures. Run both before deploying from a fresh checkout, because `incoming/` and `public/print-files/` aren't committed. Their minutes and grams are estimates: replace them with Bambu Studio's numbers after the first slice.
-- **Downloaded models in the shop**: the 3DBenchy boat (public domain), plus DrLex's [Flexi Rex](https://github.com/DrLex0/print3D-FlexiRex) (CC BY-SA 4.0, based on Flexi Rex by Kirbs) and [Funny Flexi Octopus](https://github.com/DrLex0/print3d-funny-flexi-octopus) (CC BY 4.0). `public/models/flexirex.stl` and `public/credits/*.pdf` are DrLex's files under those licenses. The licenses allow selling prints only with credit: the shop shows a credit line, and each print package includes the designer's credit card (`source.card`) to print and put in with the toy.
+- **The shop has two toys**: the multi-color Real Dragon and Real Deer, sculpted in `scripts/design-figures.mjs`. `npm run figures` writes their `.3mf` into `incoming/` and `public/print-files/` plus the colored shop models in `public/models/`; then `npm run check-x2d` slices them for the X2D and makes the ready-to-print projects. Run both before deploying from a fresh checkout, because `incoming/` and `public/print-files/` aren't committed. (Earlier toys, like the flexi animals and Benchy, were removed in December 2026; they're in git history.)
 - **Card pictures**: `npm run pictures` makes a small picture for every toy's card, and big per-color pictures for toys with `pictures: true`.
-- **A model from MakerWorld or another site**: save its `.3mf` in `incoming/`, run `npm run import-model incoming/<id>.3mf public/print-files/<id>.stl` (this prints its designer, license and slicer estimates), then add the toy with `pictures: true` and run `npm run pictures`. The shop then shows a picture of each color instead of the model, and the model stays admin-only.
 - **Spool ran out**: set that color's `inStock` to `false`. It disappears from the shop.
 - **Loaded a spool in the AMS**: set that color's `amsSlot` (e.g. `"A1"`) so print tickets say where it is.
 
 ## Roadmap
 
 - [ ] Real ordering and payment (replacing pretend coins)
-- [ ] 3D models for the Mini Dino, Rocket Ship, and Wiggly Octopus
-- [ ] Slice every toy for the X2D and fill in `file`, `printMinutes`, and `grams`
+- [ ] Print a Real Dragon and Real Deer and check the result
 - [ ] Real photos of finished prints next to the 3D preview
 - [ ] Maybe later: automatic printing (would need the X2D in LAN Only + Developer Mode, e.g. with Bambuddy)
