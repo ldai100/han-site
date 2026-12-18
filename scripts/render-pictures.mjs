@@ -70,7 +70,11 @@ try {
     await writeFile(join(OUT, name), Buffer.from(b64, "base64"));
     console.log(`toy-pictures/${name}`);
   };
-  for (const toy of TOYS.filter((t) => t.model)) {
+  if (process.env.PREVIEW) { // PREVIEW=<toy id>: one big picture, for checking a new design
+    const toy = process.env.MODEL ? { id: process.env.PREVIEW, model: process.env.MODEL, colors: ["red"] } : TOYS.find((t) => t.id === process.env.PREVIEW);
+    await render(toy, process.env.COLOR || toy.colors[0], 1000, `${toy.id}-preview.png`);
+  }
+  else for (const toy of TOYS.filter((t) => t.model)) {
     // Every toy gets a small picture for its card in the toy list.
     await render(toy, toy.colors[0], 240, `${toy.id}-thumb.png`);
     // Toys whose model stays private also get a big picture in every color.

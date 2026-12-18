@@ -37,13 +37,13 @@ export function addLights(scene) {
   scene.add(fill);
 }
 
-// Put the camera at a 3/4 view, far enough back that the whole toy fits with some margin.
+// Put the camera at a high 3/4 view (most toys are flat, so look down on them), far enough back that the whole toy fits with some margin.
 export function frameCamera(camera, radius, margin = 1.2) {
   const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
   const fitHeight = radius / Math.sin(halfFov);
   const fitWidth = radius / Math.sin(Math.atan(Math.tan(halfFov) * camera.aspect));
   const dist = Math.max(fitHeight, fitWidth) * margin;
-  camera.position.set(1.6, 1.5, 2.2).normalize().multiplyScalar(dist);
+  camera.position.set(1.1, 2.4, 1.7).normalize().multiplyScalar(dist);
   camera.near = radius / 50;
   camera.far = dist + radius * 10;
   camera.lookAt(0, 0, 0);
@@ -66,7 +66,10 @@ export async function renderToyPicture(modelUrl, hex, { size = 800, label = "" }
   scene.add(new THREE.Mesh(geo, material));
 
   const camera = new THREE.PerspectiveCamera(35, 1, 1, 5000);
-  frameCamera(camera, geo.boundingSphere.radius, label ? 1.25 : 1.15);
+  // Flat toys (most of them) look small inside their bounding sphere from above, so zoom in a bit.
+  const sz = geo.boundingBox.getSize(new THREE.Vector3());
+  const flat = sz.y < 0.25 * Math.max(sz.x, sz.z) ? 0.86 : 1;
+  frameCamera(camera, geo.boundingSphere.radius * flat, label ? 1.25 : 1.15);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);

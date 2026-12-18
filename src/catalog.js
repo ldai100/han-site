@@ -17,6 +17,16 @@
 // - grams:        the filament weight Bambu Studio shows after slicing
 // - colors:       which colors this toy can be printed in (ids from COLORS below)
 export const TOYS = [
+  // ---- Sculpted: Han's most detailed design ----
+  // The full model is big (19 MB), so it lives with the print files; the shop shows a lighter copy.
+  { id: "rose", name: "Rose Dragon", emoji: "🌹", price: 600,
+    about: "A sculpted dragon with scales, spikes, horns and bony wings, and a rose blooming on its tail. Every joint bends!",
+    model: "/print-files/rose.stl", display: "/models/rose-lite.stl", file: "rose.3mf", printMinutes: 97, grams: 36,
+    colors: ["red", "purple", "black", "blue", "green", "white"],
+    source: { designer: "Han", license: "Han's own design (inspired by the popular articulated rose dragons)", commercialUse: true },
+    settings: { process: "0.12mm Fine (the scales and eyes are small)", walls: 3, infill: "15% gyroid",
+      notes: "Print-in-place: 13 sculpted pieces print already joined (head, 11 body pieces, rose tail). Don't move them apart in the slicer. No supports. The wing tips and back spikes are thin: slow the outer wall a little and peel it off the plate slowly. Gently bend each joint after printing to free it." } },
+
   // ---- Advanced: working machines that come off the printer already put together ----
   { id: "gears", name: "Gear Bearing", emoji: "⚙️", price: 400, about: "A real gearbox! Turn the middle and all 7 gears spin together.",
     model: "/models/gears.stl", file: "gears.3mf", printMinutes: 58, grams: 21,

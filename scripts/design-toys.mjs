@@ -326,6 +326,253 @@ function cubeIsSolvable() {
   return solve(0, 0);
 }
 
+// ---------- 🌹 Rose Dragon: a sculpted, articulated dragon with a rose blooming on its tail ----------
+// Unlike the other toys, every piece here is *sculpted*: its top is a smooth surface ("height map")
+// with overlapping scales, a sharp ridge of back spikes, slit-pupil eyes, swept horns, bony wings
+// and a spiral rose. A height map can't have overhangs, so it prints with no supports.
+
+const smax = (a, b, k = 1) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+// Distance from (x, y) to the segment a→b, and how far along it (0..1) the closest point is.
+function seg(x, y, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const t = clamp01(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy));
+  return [Math.hypot(x - ax - t * dx, y - ay - t * dy), t];
+}
+// A rounded ridge along a bent line of points: [x, y, half-width, height] at each point.
+function limb(pts) {
+  return (x, y) => {
+    let best = -1;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [d, t] = seg(x, y, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+      const w = pts[i][2] + (pts[i + 1][2] - pts[i][2]) * t, top = pts[i][3] + (pts[i + 1][3] - pts[i][3]) * t;
+      if (d < w) best = Math.max(best, top * Math.sqrt(1 - (d / w) ** 2));
+    }
+    return best;
+  };
+}
+// The flat outline under a limb (for cutting the piece's shape).
+const limbOutline = (pts) => CrossSection.union(pts.slice(1).map((p, i) =>
+  CrossSection.hull([circle(Math.max(pts[i][2], 0.3), pts[i][0], pts[i][1]), circle(Math.max(p[2], 0.3), p[0], p[1])])));
+const ellipse = (rx, ry, x, y) => CrossSection.circle(1, Q).scale([rx, ry]).translate([x, y]);
+
+// Overlapping scales, like shingles: the front-most scale covering a point is the one you see,
+// and each scale rises toward its back edge.
+function scales(x, y, px = 3.4, py = 3.1) {
+  const row0 = Math.floor(x / px) + 1;
+  for (let r = row0; r >= row0 - 2; r--) {
+    const cx = r * px, off = r % 2 ? py / 2 : 0;
+    const cy = Math.round((y - off) / py) * py + off;
+    for (const yy of [cy, cy - py, cy + py]) {
+      const u = (x - cx) / (px * 0.8), v = (y - yy) / (py * 0.62);
+      if (u * u + v * v < 1) return 0.25 + 0.6 * clamp01((1 - u) / 2) * Math.sqrt(1 - v * v);
+    }
+  }
+  return 0;
+}
+
+// A spiral rose seen from above, `r0` across its outer petals.
+function rose(x, y, cx, cy, r0, top) {
+  const dx = x - cx, dy = y - cy, rho = Math.hypot(dx, dy), th = Math.atan2(dy, dx);
+  const edge = r0 * (1 + 0.07 * Math.cos(5 * th));
+  if (rho > edge) return -1;
+  const t = rho / edge;
+  let h = top * (0.08 + 0.92 * Math.pow(1 - t * t, 0.7));
+  const L = 3.4 * (1 - t) * (1 + 0.06 * Math.cos(5 * th + 4 * t)) + th / (2 * Math.PI); // wavy spiral petal edges
+  const f = L - Math.floor(L);
+  h += 2.6 * f * f * (0.35 + 0.65 * t);
+  if (t > 0.7) { const c = (t - 0.7) / 0.3; h += 2.4 * 4 * c * (1 - c); } // outer petals curl up near the rim
+  h *= 0.2 + 0.8 * clamp01((1 - t) / 0.25);            // ...and thin down to a soft edge
+  if (t > 0.55) h -= 1.4 * Math.max(0, -Math.cos(5 * th) - 0.75) * 4 * (t - 0.55); // gaps between outer petals
+  if (t < 0.12) h += 1.2 * (1 - t / 0.12);         // the tight bud in the middle
+  return h;
+}
+// A leaf from a to b: pointed at both ends, with a raised middle vein.
+function leaf(x, y, ax, ay, bx, by, w, top) {
+  const [d, t] = seg(x, y, ax, ay, bx, by);
+  const hw = w * Math.pow(Math.sin(Math.PI * t), 0.7) + 0.01;
+  if (d > hw) return -1;
+  return top * Math.sqrt(1 - (d / hw) ** 2) * 0.8 + (d < 0.45 ? 0.6 : 0) + 0.3 * Math.max(0, Math.cos(((x + y) * Math.PI) / 1.6)) * (d / hw);
+}
+const leafOutline = (ax, ay, bx, by, w) => {
+  const pts = [];
+  for (let k = 0; k <= 16; k++) {
+    const t = k / 16, hw = w * Math.pow(Math.sin(Math.PI * t), 0.7);
+    const len = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / len, ny = (bx - ax) / len;
+    pts.push([ax + (bx - ax) * t + nx * hw, ay + (by - ay) * t + ny * hw]);
+  }
+  for (let k = 15; k >= 1; k--) {
+    const t = k / 16, hw = w * Math.pow(Math.sin(Math.PI * t), 0.7);
+    const len = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / len, ny = (bx - ax) / len;
+    pts.push([ax + (bx - ax) * t - nx * hw, ay + (by - ay) * t - ny * hw]);
+  }
+  return poly(pts);
+};
+
+// Turn a flat outline + a height map into a solid piece (flat bottom, sculpted top).
+function sculpt(outline, height, zmax, edge = 0.3) {
+  const b = outline.bounds();
+  const box = { min: [b.min[0] - 1, b.min[1] - 1, -1], max: [b.max[0] + 1, b.max[1] + 1, zmax + 1] };
+  const m = Manifold.levelSet(([x, y, z]) => Math.min(height(x, y) - z, z + 0.5), box, edge);
+  // Keep only the main solid (drops crumbs smaller than a grain of sand from sharp tips).
+  return biggest(m.intersect(outline.extrude(zmax + 2)).simplify(0.02));
+}
+const biggest = (m) => m.decompose().reduce((a, b) => (b.volume() > a.volume() ? b : a));
+
+function roseDragon() {
+  const kit = jointKit(BIG), { H, R } = BIG, P = 16;
+  const COVER = (x, y, sx, sy) => { // keep a thick roof over every socket
+    const d = Math.hypot(x - sx, y - sy);
+    return d < 5.5 ? (H + 2.8) * Math.sqrt(1 - (d / 5.5) ** 2) + 1.5 : -1;
+  };
+
+  // ----- Head (faces +x; its socket for the neck is 14 mm behind) -----
+  const HB = 14;
+  const horn = (s) => [[-3, s * 6, 3.0, 12.5], [-10, s * 10.5, 2.4, 10.5], [-17, s * 13.5, 1.6, 8], [-24, s * 14.5, 0.7, 5]];
+  const frill = (s) => [[[-3, s * 8, 2.2, 7], [-6, s * 15.5, 0.4, 4]], [[-9, s * 8, 2.2, 7], [-13.5, s * 15.5, 0.4, 4]]];
+  let headOutline = CrossSection.hull([circle(R, -HB, 0), ellipse(12, 9.5, -3, 0), circle(6.5, 10, 0), circle(4.3, 22, 0)]);
+  for (const s of [1, -1]) {
+    headOutline = headOutline.add(limbOutline(horn(s)));
+    for (const f of frill(s)) headOutline = headOutline.add(limbOutline(f));
+  }
+  const horns = [1, -1].map((s) => limb(horn(s)));
+  const frills = [1, -1].flatMap((s) => frill(s).map(limb));
+  const headH = (x, y) => {
+    const ay = Math.abs(y);
+    let h = -1;
+    const sk = ((x + 3) / 12) ** 2 + (y / 9.5) ** 2;                         // skull
+    if (sk < 1) h = 13.5 * Math.sqrt(1 - sk);
+    const [dn, tn] = seg(x, y, -1, 0, 23, 0);                                 // snout
+    const wn = 8 - 3.7 * tn, topn = 11.5 - 3.2 * tn;
+    if (dn < wn) h = smax(h, topn * Math.sqrt(1 - (dn / wn) ** 2), 2);
+    const [dk] = seg(x, y, -HB, 0, -3, 0);                                    // back of the head
+    if (dk < 7) h = smax(h, 11 * Math.sqrt(1 - (dk / 7) ** 2), 2);
+    const br = ((x - 4) / 3.6) ** 2 + ((ay - 4.8) / 2.6) ** 2;               // brow ridges
+    if (br < 1) h = smax(h, 15 * Math.sqrt(1 - br), 1.2);
+    for (const f of [...horns, ...frills]) {                                  // horns and cheek spikes
+      const v = f(x, y);
+      if (v > 0) h = smax(h, v + (f === horns[0] || f === horns[1] ? 0.35 * Math.cos(x * 1.9) : 0), 1.2);
+    }
+    const de = Math.hypot(x - 7.5, ay - 6.3);                                 // eyes with slit pupils
+    if (de < 3.3) {
+      h = Math.min(h, 8.6 + 1.6 * (de / 3.3) ** 2);
+      if (de < 2.3) h = Math.max(h, 8.4 + 3 * Math.sqrt(1 - (de / 2.3) ** 2) - (Math.abs(x - 7.5) < 0.38 ? 0.7 : 0));
+    }
+    const dno = Math.hypot(x - 20.3, ay - 2.3);                               // nostrils
+    if (dno < 1.05) h -= 1.6 * Math.sqrt(1 - (dno / 1.05) ** 2);
+    const [dm] = seg(x, ay, 25, 3.2, 6, 8);                                   // mouth line
+    if (dm < 0.5 && h > 2) h -= 1.4 * (1 - dm / 0.5);
+    if (x > 2 && x < 21 && ay < 4.5 && sk >= 1) h += 0.35 * Math.cos(x * 2.2) * (1 - ay / 4.5); // snout ridges
+    return smax(h, COVER(x, y, -HB, 0), 1);
+  };
+  const head = biggest(kit.withSocket(sculpt(headOutline, headH, 18, 0.25), -HB, 0));
+  const pieces = [{ m: head, back: [-HB, 0] }];
+
+  // ----- Body pieces: pin in front, socket 16 mm behind -----
+  const widthAt = (x, W) => R + (W - R) * Math.sin(Math.PI * clamp01(-x / P));
+  const bodyH = (W, top, spike) => (x, y) => {
+    const w = widthAt(x, W) + 0.3;
+    if (Math.abs(y) >= w) return -1;
+    let h = 0.9 + (top - 0.9) * Math.pow(1 - (y / w) ** 2, 0.6);
+    if (h > 4) h += scales(x, y) * clamp01((h - 4) / 2);
+    const xs = -P / 2 - 1;                                                     // back spike, leaning back
+    const sp = spike * (1 - Math.abs(y) / 1.7 - Math.max(0, x - xs) / 3.2 - Math.max(0, xs - x) / 7);
+    return smax(smax(h, sp, 1.2), COVER(x, y, -P, 0), 1);
+  };
+  const bodyOutline = (W) => {
+    const o = CrossSection.hull([circle(R, 0, 0), ellipse(P / 2, W, -P / 2, 0), circle(R, -P, 0)]);
+    const fan = poly([[-P, 0], [-P + 30, 52], [-P + 60, 0], [-P + 30, -52]]);
+    return o.intersect(fan.add(circle(R, -P, 0)));
+  };
+  // Legs: [x, y, half-width, height] along each bone, then toes.
+  const frontLeg = (s) => [[[-9, s * 7, 3.8, 9], [-3, s * 15, 3, 7.5], [3, s * 18.5, 2.6, 6]],
+    ...[[7.5, 21.5], [8.6, 18.3], [6.6, 15.2]].map(([tx, ty]) => [[3, s * 18.5, 1.3, 4.5], [tx, s * ty, 0.35, 2.6]])];
+  const backLeg = (s) => [[[-10, s * 7, 4.5, 10], [-3, s * 15, 3.5, 8.5], [-9, s * 19.5, 2.4, 6.5], [-3, s * 23, 2.2, 5.5]],
+    ...[[2, s > 0 ? 26.5 : 26.5], [2.8, 23], [1, 19.8]].map(([tx, ty]) => [[-3, s * 23, 1.2, 4.2], [tx, s * ty, 0.35, 2.4]])];
+  // Wings: bones (arm + 4 fingers) over a thin membrane with scalloped edges.
+  const wingBones = (s) => [
+    [[-7, s * 9, 3, 6], [-2, s * 24, 2.2, 5], [-11, s * 38, 1.9, 4.6]],
+    [[-11, s * 38, 1.5, 4.2], [-4, s * 56, 0.8, 3]],
+    [[-11, s * 38, 1.4, 4], [-22, s * 58, 0.7, 2.8]],
+    [[-11, s * 38, 1.3, 3.8], [-36, s * 49, 0.7, 2.6]],
+    [[-11, s * 38, 1.2, 3.6], [-45, s * 31, 0.6, 2.4]],
+    [[-10, s * 40, 1.0, 3.8], [-5, s * 43.5, 0.3, 2.5]], // thumb claw
+  ];
+  const membrane = (s) => {
+    const pts = [[-3, 9], [1, 24], [-9, 40], [-4, 56]];
+    const scallop = (a, b, c) => { for (let k = 1; k <= 6; k++) { const t = k / 7, u = 1 - t; pts.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]); } pts.push(b); };
+    scallop([-4, 56], [-22, 58], [-15, 48]);
+    scallop([-22, 58], [-36, 49], [-30, 45]);
+    scallop([-36, 49], [-45, 31], [-35, 37]);
+    scallop([-45, 31], [-17, 14], [-26, 26]);
+    pts.push([-13, 11.6], [-12, 9]);
+    return side(pts, s);
+  };
+  const membraneH = 1.6;
+
+  const specs = [
+    { W: 7.5, top: 11, spike: 15 },
+    { W: 8, top: 11.5, spike: 16 },
+    { W: 10, top: 12.5, spike: 17, legs: frontLeg },
+    { W: 10.5, top: 13, spike: 18, wings: true },
+    { W: 10.5, top: 13, spike: 18 },
+    { W: 10, top: 12.5, spike: 17 },
+    { W: 10, top: 12.5, spike: 16, legs: backLeg },
+    { W: 8.5, top: 11, spike: 14 },
+    { W: 7.5, top: 10.5, spike: 12 },
+    { W: 6.8, top: 10, spike: 10 },
+    { W: 6.3, top: 9.5, spike: 9 },
+  ];
+  for (const sp of specs) {
+    let outline = bodyOutline(sp.W);
+    const extra = [];
+    if (sp.legs) for (const s of [1, -1]) for (const bone of sp.legs(s)) { outline = outline.add(limbOutline(bone)); extra.push(limb(bone)); }
+    let wingFns = [];
+    if (sp.wings) for (const s of [1, -1]) {
+      outline = outline.add(membrane(s));
+      wingFns.push(...wingBones(s).map(limb));
+    }
+    const base = bodyH(sp.W, sp.top, sp.spike);
+    const inWing = sp.wings ? [membrane(1), membrane(-1)] : [];
+    const h = (x, y) => {
+      let v = base(x, y);
+      if (sp.wings && Math.abs(y) > 7) {
+        v = Math.max(v, membraneH);
+        for (const f of wingFns) { const b = f(x, y); if (b > 0) v = smax(v, b + 0.6, 0.8); }
+        v = smax(v, rose(x, Math.abs(y), -8, 10.5, 5.2, 11), 0.8);          // a rose on each shoulder
+      }
+      for (const f of extra) { const b = f(x, y); if (b > 0) v = smax(v, b + Math.max(0, 0.3 * Math.cos(x * 2.4) * Math.cos(y * 2.4)), 1.2); }
+      return v;
+    };
+    if (sp.wings) outline = outline.add(circle(5.6, -8, 10.5)).add(circle(5.6, -8, -10.5));
+    let m = sculpt(outline, h, 20, sp.wings ? 0.3 : 0.27);
+    m = biggest(kit.withSocket(kit.withPin(m), -P, 0));
+    pieces.push({ m, back: [-P, 0] });
+    void inWing;
+  }
+
+  // ----- Tail tip: a stem with two leaves, ending in a big rose -----
+  const RC = -31; // where the rose sits
+  const tipOutline = CrossSection.hull([circle(R, 0, 0), circle(3, -20, 0)])
+    .add(circle(13.5 * 1.08, RC, 0))
+    .add(leafOutline(-8, 2, -12, 16, 3.8)).add(leafOutline(-12, -2, -17, -16, 3.8));
+  const tipH = (x, y) => {
+    let v = -1;
+    const [d, t] = seg(x, y, 0, 0, -20, 0);
+    const w = R + 0.6 - (R - 2.4) * t;
+    if (d < w) v = 3 + (9 - 2.5 * t - 3) * Math.sqrt(1 - (d / w) ** 2);
+    v = smax(v, leaf(x, y, -8, 2, -12, 16, 3.8, 3.4), 0.8);
+    v = smax(v, leaf(x, y, -12, -2, -17, -16, 3.8, 3.4), 0.8);
+    v = smax(v, rose(x, y, RC, 0, 13.5, 12), 1);
+    return v;
+  };
+  const tip = biggest(kit.withPin(sculpt(tipOutline, tipH, 18, 0.25)));
+  pieces.push({ m: tip, back: null });
+
+  const TURNS = (process.env.TURNS || "-8,7,4,0,0,0,-3,9,9,9,9,9").split(",").map(Number);
+  return chain(pieces, 0, 0, 0, TURNS);
+}
+
 // ---------- ⚙️ Gears (used by the Gear Bearing) ----------
 // A real involute gear outline (the curve real machines use), `n` teeth, tooth size `m` (module).
 // `add` = how far teeth poke out past the pitch circle, `ded` = how deep the gaps go.
@@ -557,6 +804,7 @@ function save3mf(id, meta, parts) {
   const size = [b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]].map((n) => n.toFixed(0)).join(" × ");
   // Each part must be one solid piece, and no two parts may touch (or they'd print stuck together).
   let ok = parts.every((p) => p.status() === "NoError" && p.decompose().length === 1);
+  if (process.env.DEBUG) parts.forEach((p, i) => { const d = p.decompose(); if (d.length !== 1) console.log(`  part ${i}: ${d.length} pieces`, d.map((q) => q.volume().toFixed(2)).join(" ")); });
   for (let i = 0; i < parts.length; i++)
     for (let j = i + 1; j < parts.length; j++)
       if (parts[i].intersect(parts[j]).volume() > 1e-6) ok = false;
@@ -589,6 +837,7 @@ if (!process.env.ONLY || process.env.ONLY === "fox") save3mf("fox", { ...base, T
 if (!process.env.ONLY || process.env.ONLY === "octopus") save3mf("octopus", { ...base, Title: "Mini Octopus", Description: "Print-in-place octopus: a dome head with 8 bendy tentacles." }, miniOctopus());
 if (!process.env.ONLY || process.env.ONLY === "rings") save3mf("rings", { ...base, Title: "Spin Rings", Description: "Print-in-place fidget: four nested rings that spin around each other." }, spinRings());
 if (!process.env.ONLY || process.env.ONLY === "top") save3mf("top", { ...base, Title: "Spinning Top", Description: "Printed upside down: handle on the bed, point up. No supports." }, spinningTop());
+if (!process.env.ONLY || process.env.ONLY === "rose") { const rd = roseDragon(); save3mf("rose-lite", { ...base, Title: "Rose Dragon (lighter model for the shop preview)" }, rd.map((p) => biggest(p.simplify(0.1)))); if (process.env.DEBUG) { save3mf("_rose-front", base, rd.slice(0, 6)); save3mf("_rose-tail", base, rd.slice(9)); } save3mf("rose", { ...base, Title: "Rose Dragon", Description: "Sculpted print-in-place dragon: 13 jointed pieces with scales, back spikes, horns, slit-pupil eyes, bony wings with shoulder roses, and a rose blooming on its tail." }, rd); }
 if (!process.env.ONLY || process.env.ONLY === "gears") save3mf("gears", { ...base, Title: "Gear Bearing", Description: "Print-in-place planetary gear bearing: a sun gear, 5 planets and a ring, all herringbone. Turn the middle and every gear turns." }, gearBearing());
 if (!process.env.ONLY || process.env.ONLY === "gyro") save3mf("gyro", { ...base, Title: "Gyro Sphere", Description: "Print-in-place gyroscope: 5 sphere shells around a ball, each swinging on cone pins." }, gyroSphere());
 if (!process.env.ONLY || process.env.ONLY === "gyro") save3mf("gyro-open", { ...base, Title: "Gyro Sphere (opened, for pictures)", Description: "Display pose for the shop picture. Print gyro.3mf, not this." }, gyroSphereOpen());
