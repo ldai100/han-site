@@ -12,7 +12,7 @@ const STATUS_WORDS = {
 
 let catalog;
 let classCode = sessionStorage.getItem("classCode") || "";
-const pick = { toyId: null, colorId: null, iconId: null };
+const pick = { toyId: null, colorId: null };
 
 function show(stepId) {
   for (const s of document.querySelectorAll(".step")) s.hidden = s.id !== stepId;
@@ -42,7 +42,7 @@ function makeChoice(container, item, key, inner) {
     for (const other of container.children) other.setAttribute("aria-pressed", String(other === b));
     if (key === "toyId") showColorsFor(item);
     if (key === "toyId" || key === "colorId") updatePreview();
-    $("to-checkout").disabled = !(pick.toyId && pick.colorId && pick.iconId);
+    $("to-checkout").disabled = !(pick.toyId && pick.colorId);
   };
   container.append(b);
 }
@@ -96,9 +96,6 @@ function buildPickers() {
     makeChoice($("colors"), c, "colorId", [dot, span("name", c.name)]);
   }
   for (const b of $("colors").children) b.hidden = true; // shown once a toy is picked
-  for (const i of catalog.icons) {
-    makeChoice($("icons"), i, "iconId", [span("emoji-big", i.emoji), span("name", i.name)]);
-  }
 }
 
 // ---------- steps ----------
@@ -120,10 +117,8 @@ $("code-form").onsubmit = async (e) => {
 $("to-checkout").onclick = () => {
   const toy = catalog.toys.find((t) => t.id === pick.toyId);
   const color = catalog.colors.find((c) => c.id === pick.colorId);
-  const icon = catalog.icons.find((i) => i.id === pick.iconId);
   $("summary").replaceChildren(
     span("", `${toy.emoji} ${toy.name} in ${color.name}`), document.createElement("br"),
-    span("", `Pickup animal: ${icon.emoji} ${icon.name}`), document.createElement("br"),
     span("", `Price: ${money(toy.price)} in pretend coins`),
   );
   $("pay-error").textContent = "";
@@ -150,7 +145,7 @@ $("pay").onclick = async () => {
   const o = data.order;
   remember(o.code);
   $("done-code").textContent = o.code;
-  $("done-text").textContent = `${o.toy} in ${o.color} for the ${o.animal}.`;
+  $("done-text").textContent = `${o.toy} in ${o.color}.`;
   const toy = catalog.toys.find((t) => t.id === pick.toyId);
   const color = catalog.colors.find((c) => c.id === pick.colorId);
   document.dispatchEvent(new CustomEvent("order-done", {

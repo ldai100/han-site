@@ -12,7 +12,7 @@ input:focus { outline: none; border-color: #4f46e5; }
 
 .choices { display: grid; gap: .7rem; margin-bottom: 1.2rem; }
 .toys { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.colors, .icons { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
+.colors { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
 
 .choice {
   font: inherit; color: inherit; background: #f8fafc; box-shadow: none;

@@ -1,5 +1,5 @@
 // Han's shop server. Everything that isn't /api/* or /admin is served straight from ./public.
-import { TOYS, COLORS, ICONS, FILAMENT_CENTS_PER_KG, colorsFor, isOrderable, printSpec } from "./catalog.js";
+import { TOYS, COLORS, FILAMENT_CENTS_PER_KG, colorsFor, isOrderable, printSpec } from "./catalog.js";
 import ADMIN_HTML from "./admin.html";
 
 const STATUSES = ["requested", "approved", "declined", "printing", "printed", "delivered"];
@@ -67,7 +67,7 @@ export default {
           colors: colorsFor(t).map((c) => c.id),
         })).filter((t) => t.colors.length);
         const colors = COLORS.filter((c) => c.inStock).map(({ id, name, hex }) => ({ id, name, hex }));
-        return json({ toys, colors, icons: ICONS, shopOpen: Boolean(env.CLASS_CODE) });
+        return json({ toys, colors, shopOpen: Boolean(env.CLASS_CODE) });
       }
       if (path === "/api/class-code" && method === "POST") {
         const { classCode } = await readJson(request);
@@ -135,13 +135,12 @@ async function isGrownUp(request, env) {
 function describe(row, { admin = false } = {}) {
   const toy = TOYS.find((t) => t.id === row.toy_id);
   const color = COLORS.find((c) => c.id === row.color_id);
-  const icon = ICONS.find((i) => i.id === row.icon_id);
   return {
     code: row.code,
     toy: toy ? `${toy.emoji} ${toy.name}` : row.toy_id,
     color: color ? color.name : row.color_id,
     colorHex: color ? color.hex : "#999",
-    animal: icon ? `${icon.emoji} ${icon.name}` : row.icon_id,
+    animal: row.icon_id || null, // older orders had a "pickup animal"; new ones don't
     price: row.price_cents,
     printMinutes: row.print_minutes,
     payment: row.payment,
@@ -186,8 +185,7 @@ async function placeOrder(request, env) {
   }
   const toy = TOYS.find((t) => t.id === body.toyId);
   const color = COLORS.find((c) => c.id === body.colorId);
-  const icon = ICONS.find((i) => i.id === body.iconId);
-  if (!toy || !color || !icon) return json({ error: "Please pick a toy, a color, and an animal." }, 400);
+  if (!toy || !color) return json({ error: "Please pick a toy and a color." }, 400);
   if (!isOrderable(toy)) {
     return json({ error: `The ${toy.name} is coming soon! Pick another toy for now.` }, 400);
   }
@@ -210,7 +208,7 @@ async function placeOrder(request, env) {
         `INSERT INTO orders (code, toy_id, color_id, icon_id, price_cents, print_minutes, payment, order_day, print_spec)
          VALUES (?, ?, ?, ?, ?, ?, 'pretend', ?, ?)`
       )
-        .bind(code, toy.id, color.id, icon.id, toy.price, toy.printMinutes ?? 0, day, JSON.stringify(printSpec(toy, color)))
+        .bind(code, toy.id, color.id, "", toy.price, toy.printMinutes ?? 0, day, JSON.stringify(printSpec(toy, color)))
         .run();
       const row = await env.DB.prepare("SELECT * FROM orders WHERE code = ?").bind(code).first();
       return json({ order: describe(row) }, 201);

@@ -183,7 +183,7 @@ function ticketText(o, names) {
     `Placed:         ${o.createdAt}`,
     `Toy:            ${s.toy.name}`,
     `Color:          ${f.color} ${f.material} (${f.hex}), ${slot}`,
-    `Pickup animal:  ${o.animal}`,
+    o.animal ? `Pickup animal:  ${o.animal}` : null,
     `Price:          ${money(o.price)} (pretend coins)`,
     `Estimate:       about ${s.printMinutes ?? "?"} min, ${s.grams ?? "?"} g of filament`,
     s.source ? `Design:         ${licenseLine(s.source)}` : null,
@@ -289,14 +289,13 @@ function swatch(hex) {
 function table(list) {
   if (!list.length) return el("p", { className: "empty", textContent: "Nothing here." });
   const t = document.createElement("table");
-  t.innerHTML = "<tr><th></th><th>Code</th><th>Toy</th><th>Color</th><th>Pickup animal</th><th>Price</th><th>Status</th><th></th></tr>";
+  t.innerHTML = "<tr><th></th><th>Code</th><th>Toy</th><th>Color</th><th>Price</th><th>Status</th><th></th></tr>";
   for (const o of list) {
     const tr = t.insertRow();
     tr.insertCell().append(o.hasPicture ? el("img", { className: "thumb", src: `/api/admin/orders/${o.code}/picture`, alt: "" }) : "");
     tr.insertCell().append(el("code", { textContent: o.code }));
     tr.insertCell().append(o.toy, o.spec?.model ? "" : el("div", { className: "warn small", textContent: "no 3D model yet" }));
     tr.insertCell().append(swatch(o.colorHex), o.color);
-    tr.insertCell().textContent = o.animal;
     tr.insertCell().textContent = money(o.price) + " (pretend)";
     tr.insertCell().append(el("span", { className: "pill " + o.status, textContent: o.status }));
     tr.insertCell().append(buttons(o));
@@ -308,7 +307,7 @@ function table(list) {
 function ticket(o) {
   const s = o.spec;
   const t = el("div", { className: "ticket" + (o.status === "printing" ? " is-printing" : "") });
-  t.append(el("h3", {}, el("code", { textContent: o.code }), ` · ${o.toy} for the ${o.animal} `,
+  t.append(el("h3", {}, el("code", { textContent: o.code }), ` · ${o.toy}${o.animal ? ` for the ${o.animal}` : ""} `,
     el("span", { className: "pill " + o.status, textContent: o.status })));
 
   const body = el("div", { className: "ticket-body" });

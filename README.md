@@ -15,7 +15,7 @@ It runs entirely on Cloudflare's **free plan**: static pages are served from Wor
 ### How an order works
 
 1. A classmate enters the **class code** (Han shares it in person).
-2. They pick a toy and see it as a **3D model they can spin**, shown in the color they pick (only colors that toy comes in and that are in stock), with its real size. Then they pick a "pickup animal". Everything is picked from preset lists, so **no names, emails, or other personal info are collected**.
+2. They pick a toy and see it as a **3D model they can spin**, shown in the color they pick (only colors that toy comes in and that are in stock), with its real size. After ordering they get an order code (no names). Everything is picked from preset lists, so **no names, emails, or other personal info are collected**.
 3. They check out with **pretend coins**. No real money changes hands yet.
 4. They get a 5-character **order code** and a **picture** of exactly what they ordered.
    Toys without a 3D model yet show as "Coming soon!" and can't be ordered.

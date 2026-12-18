@@ -72,17 +72,7 @@ export const COLORS = [
 // What a 1 kg spool of filament costs you, in cents. Used to show the real material cost of each print.
 export const FILAMENT_CENTS_PER_KG = 2000;
 
-// Buyers pick a "pickup animal" instead of typing their name.
-export const ICONS = [
-  { id: "fox", emoji: "🦊", name: "Fox" },
-  { id: "panda", emoji: "🐼", name: "Panda" },
-  { id: "frog", emoji: "🐸", name: "Frog" },
-  { id: "unicorn", emoji: "🦄", name: "Unicorn" },
-  { id: "tiger", emoji: "🐯", name: "Tiger" },
-  { id: "penguin", emoji: "🐧", name: "Penguin" },
-  { id: "turtle", emoji: "🐢", name: "Turtle" },
-  { id: "lion", emoji: "🦁", name: "Lion" },
-];
+
 
 // A toy can be ordered once it has a 3D model to print from.
 export function isOrderable(toy) {
