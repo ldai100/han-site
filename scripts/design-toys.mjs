@@ -326,6 +326,155 @@ function cubeIsSolvable() {
   return solve(0, 0);
 }
 
+// ---------- ⚙️ Gears (used by the Gear Bearing) ----------
+// A real involute gear outline (the curve real machines use), `n` teeth, tooth size `m` (module).
+// `add` = how far teeth poke out past the pitch circle, `ded` = how deep the gaps go.
+function gearShape(n, m, { add = m, ded = 1.25 * m } = {}) {
+  const PA = (20 * Math.PI) / 180; // pressure angle
+  const r = (m * n) / 2, rb = r * Math.cos(PA), ra = r + add, rf = r - ded;
+  const inv = (a) => Math.tan(a) - a;
+  const flank = (rho) => Math.max(0.01, Math.PI / (2 * n) + inv(PA) - inv(Math.acos(Math.min(1, rb / Math.max(rho, rb)))));
+  const radii = [];
+  if (rf < rb) radii.push(rf);
+  const r0 = Math.max(rb, rf);
+  for (let k = 0; k <= 5; k++) radii.push(r0 + ((ra - r0) * k) / 5);
+  const pts = [];
+  const at = (rho, a) => pts.push([rho * Math.cos(a), rho * Math.sin(a)]);
+  for (let t = 0; t < n; t++) {
+    const c = (2 * Math.PI * t) / n;
+    for (const rho of radii) at(rho, c - flank(rho));
+    for (const rho of [...radii].reverse()) at(rho, c + flank(rho));
+    const a0 = c + flank(radii[0]), a1 = c + (2 * Math.PI) / n - flank(radii[0]);
+    for (let k = 1; k < 4; k++) at(rf, a0 + ((a1 - a0) * k) / 4);
+  }
+  return poly(pts);
+}
+
+// A herringbone (V-shaped) gear: the top half twists back the other way, so meshed gears
+// can't slide apart up or down. That's what holds a print-in-place gear bearing together.
+function herringbone(shape, H, twistDeg) {
+  const lower = Manifold.extrude(shape, H / 2, 8, twistDeg);
+  return Manifold.union([lower, lower.mirror([0, 0, 1]).translate([0, 0, H])]);
+}
+
+// ---------- ⚙️ Gear Bearing: a working planetary gearbox that prints already put together ----------
+// A sun gear in the middle, 5 planet gears, and a ring gear around them, all herringbone.
+// Turn the middle and every gear turns. It comes off the plate already working.
+function gearBearing() {
+  const M = 1.6;                    // tooth size (module)
+  const SUN = 12, PLANET = 8;       // teeth (ring = sun + 2 × planet)
+  const RING = SUN + 2 * PLANET;
+  const COUNT = 5;                  // planets; (SUN + RING) must divide evenly by COUNT
+  const H = 14;                     // height
+  const HELIX = 30;                 // tooth slant, degrees
+  const CLEAR = 0.25;               // shaved off every tooth face (0.5 mm between gears)
+  const WALL = 4.5;                 // ring wall outside the teeth
+  if ((SUN + RING) % COUNT) throw new Error("Gear Bearing: planets can't be spaced evenly");
+
+  const twist = (teeth) => ((H / 2) * Math.tan((HELIX * Math.PI) / 180) / ((M * teeth) / 2)) * (180 / Math.PI);
+  // Meshed outside gears twist opposite ways; the ring twists the same way as the planets.
+  let sun = herringbone(gearShape(SUN, M).offset(-CLEAR, "Round"), H, twist(SUN));
+  const hexKey = CrossSection.circle(3.2, 6); // hex hole for a finger, pencil or hex key
+  sun = sun.subtract(Manifold.extrude(hexKey, H + 2).translate([0, 0, -1]));
+
+  const outerR = (M * RING) / 2 + 1.25 * M + WALL;
+  const ringHole = herringbone(gearShape(RING, M, { add: 1.25 * M, ded: 0.8 * M }).offset(CLEAR, "Round"), H, -twist(RING))
+    .rotate([0, 0, 180 / RING]); // half a tooth, so a ring gap faces each planet tooth
+  let ring = Manifold.cylinder(H, outerR, outerR, Q * 2).subtract(ringHole);
+  for (let k = 0; k < 30; k++) { // grip bumps around the outside
+    ring = ring.subtract(Manifold.cylinder(H + 2, 1.1, 1.1, 24).translate([outerR + 0.5, 0, -1]).rotate([0, 0, (k * 360) / 30]));
+  }
+
+  // Each planet has to be turned just right to mesh with the sun and the ring: try angles, keep the best.
+  const planetGear = herringbone(gearShape(PLANET, M).offset(-CLEAR, "Round"), H, -twist(PLANET));
+  const dist = (M * (SUN + PLANET)) / 2;
+  const planets = [];
+  for (let i = 0; i < COUNT; i++) {
+    const a = (360 * i) / COUNT, ar = (a * Math.PI) / 180;
+    const steps = 60, pitch = 360 / PLANET;
+    const fits = [];
+    for (let s = 0; s < steps; s++) {
+      const p = planetGear.rotate([0, 0, (pitch * s) / steps]).translate([dist * Math.cos(ar), dist * Math.sin(ar), 0]);
+      const vs = p.intersect(sun).volume(), vr = p.intersect(ring).volume();
+      fits.push(vs + vr < 1e-6);
+    }
+    // the middle of the longest run of good angles = the most room on both sides
+    let best = -1, bestLen = 0;
+    for (let s = 0; s < steps; s++) {
+      if (!fits[s] || fits[(s + steps - 1) % steps]) continue;
+      let len = 0;
+      while (len < steps && fits[(s + len) % steps]) len++;
+      if (len > bestLen) { bestLen = len; best = s; }
+    }
+    if (process.env.DEBUG) console.log(i, fits.map((f) => (f ? "o" : ".")).join(""));
+    if (fits.every(Boolean)) { best = 0; bestLen = steps; }
+    if (best < 0) throw new Error(`Gear Bearing: planet ${i} doesn't fit`);
+    const spin = (pitch * (best + (bestLen - 1) / 2)) / steps;
+    planets.push(planetGear.rotate([0, 0, spin]).translate([dist * Math.cos(ar), dist * Math.sin(ar), 0]));
+  }
+  return [ring, sun, ...planets];
+}
+
+// ---------- 🌐 Gyro Sphere: 5 spinning shells around a ball, like a ship's gyroscope ----------
+// Every shell is a slice of a sphere, so it can flip all the way over without hitting its
+// neighbors. Each one swings on two cone pins, and the pins switch direction every shell.
+function gyroSphere() {
+  const H = 12;                 // height of the whole thing (it lies flat on the bed)
+  const CORE = 10;              // radius of the ball in the middle
+  const SHELL = 3, GAP = 0.5;   // shell thickness, and the gap between shells
+  const SHELLS = 5;
+  const PIN_IN = 1.6;           // how deep a pin pokes into the next shell in
+  const PIN_CLEAR = 0.4;        // room around each pin
+  const c = H / 2;              // sphere center height
+
+  // A slice of a sphere between radius a and b, cut flat at the bed and at the top.
+  const band = (a, b) => {
+    const arc = (r) => Array.from({ length: 13 }, (_, k) => {
+      const z = (H * k) / 12;
+      return [Math.sqrt(r * r - (z - c) ** 2), z];
+    });
+    return lathe([...(a > 0 ? arc(a) : [[0, 0], [0, H]]), ...arc(b).reverse()]);
+  };
+  // A cone pointing toward the center along direction `deg`, apex at radius `tip`, 45° sides.
+  const cone = (tip, base, deg) => Manifold.cylinder(base - tip, 0, base - tip, 48)
+    .rotate([0, 90, 0]).translate([tip, 0, c]).rotate([0, 0, deg]);
+
+  const radii = [[0, CORE]];
+  for (let k = 0; k < SHELLS; k++) {
+    const a = radii[k][1] + GAP;
+    radii.push([a, a + SHELL]);
+  }
+  const parts = radii.map(([a, b]) => band(a, b));
+  for (let k = 1; k < parts.length; k++) {
+    const deg = k % 2 ? 0 : 90;            // pins switch direction every shell
+    const inner = radii[k - 1][1], here = radii[k][0];
+    for (const d of [deg, deg + 180]) {
+      parts[k] = parts[k].add(cone(inner - PIN_IN, here + 1, d));
+      // the socket is the same cone, pushed PIN_CLEAR away from every face
+      parts[k - 1] = parts[k - 1].subtract(cone(inner - PIN_IN - PIN_CLEAR * Math.SQRT2, inner + 2, d));
+    }
+  }
+  // Grip notches around the outside shell, and a dimple to spin the ball with a finger.
+  const out = radii[SHELLS][1];
+  for (let k = 0; k < 24; k++) {
+    parts[SHELLS] = parts[SHELLS].subtract(Manifold.cylinder(H + 2, 0.9, 0.9, 24).translate([out + 0.2, 0, -1]).rotate([0, 0, k * 15]));
+  }
+  parts[0] = parts[0].subtract(Manifold.sphere(5, 48).translate([0, 0, H + 2.5]));
+  return parts;
+}
+
+// The same Gyro Sphere with its shells flipped open, only for the shop's picture (not for printing).
+function gyroSphereOpen() {
+  const parts = gyroSphere();
+  const c = 6, n = parts.length - 1;
+  const swing = [0, 55, -60, 65, -55, 40];  // how far each shell is turned on its pins
+  return parts.map((p, j) => {
+    let m = p.translate([0, 0, -c]);
+    for (let k = j + 1; k <= n; k++) m = m.rotate(k % 2 ? [swing[k], 0, 0] : [0, swing[k], 0]);
+    return m.translate([0, 0, c]);
+  });
+}
+
 // ---------- saving as .3mf ----------
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
@@ -440,4 +589,7 @@ if (!process.env.ONLY || process.env.ONLY === "fox") save3mf("fox", { ...base, T
 if (!process.env.ONLY || process.env.ONLY === "octopus") save3mf("octopus", { ...base, Title: "Mini Octopus", Description: "Print-in-place octopus: a dome head with 8 bendy tentacles." }, miniOctopus());
 if (!process.env.ONLY || process.env.ONLY === "rings") save3mf("rings", { ...base, Title: "Spin Rings", Description: "Print-in-place fidget: four nested rings that spin around each other." }, spinRings());
 if (!process.env.ONLY || process.env.ONLY === "top") save3mf("top", { ...base, Title: "Spinning Top", Description: "Printed upside down: handle on the bed, point up. No supports." }, spinningTop());
+if (!process.env.ONLY || process.env.ONLY === "gears") save3mf("gears", { ...base, Title: "Gear Bearing", Description: "Print-in-place planetary gear bearing: a sun gear, 5 planets and a ring, all herringbone. Turn the middle and every gear turns." }, gearBearing());
+if (!process.env.ONLY || process.env.ONLY === "gyro") save3mf("gyro", { ...base, Title: "Gyro Sphere", Description: "Print-in-place gyroscope: 5 sphere shells around a ball, each swinging on cone pins." }, gyroSphere());
+if (!process.env.ONLY || process.env.ONLY === "gyro") save3mf("gyro-open", { ...base, Title: "Gyro Sphere (opened, for pictures)", Description: "Display pose for the shop picture. Print gyro.3mf, not this." }, gyroSphereOpen());
 if (!process.env.ONLY || process.env.ONLY === "cube") save3mf("cube", { ...base, Title: "Brain Cube", Description: "7 pieces that fit together into a 45 mm cube.", split: true }, brainCube());

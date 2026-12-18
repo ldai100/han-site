@@ -64,7 +64,7 @@ try {
   await mkdir(OUT, { recursive: true });
   const render = async (toy, colorId, size, name) => {
     const color = COLORS.find((c) => c.id === colorId);
-    const r = await run(`renderOne(${JSON.stringify(toy.model)}, ${JSON.stringify(color.hex)}, ${size})`);
+    const r = await run(`renderOne(${JSON.stringify(toy.display || toy.model)}, ${JSON.stringify(color.hex)}, ${size})`);
     const b64 = r.result?.result?.value;
     if (!b64) throw new Error(`Couldn't render ${toy.id} in ${colorId}: ${JSON.stringify(r.result?.exceptionDetails?.exception?.description || r)}`);
     await writeFile(join(OUT, name), Buffer.from(b64, "base64"));

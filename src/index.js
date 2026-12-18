@@ -56,7 +56,7 @@ export default {
         const toys = TOYS.map((t) => ({
           id: t.id, name: t.name, emoji: t.emoji, price: t.price, about: t.about,
           // Licensed models stay private: the shop gets pictures instead of the model file.
-          model: t.pictures ? null : t.model,
+          model: t.pictures ? null : t.display || t.model,
           pictures: t.pictures && t.model ? `/toy-pictures/${t.id}` : null,
           thumb: t.model ? `/toy-pictures/${t.id}-thumb.png` : null,
           credit: t.source && t.source.site

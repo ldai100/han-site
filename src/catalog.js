@@ -8,6 +8,7 @@
 // - file:         the sliced print file in public/print-files/ (grown-ups only), made in Bambu Studio
 //                 for the X2D (File → Export → Export plate sliced file). null = not sliced yet;
 //                 the grown-up slices the model at print time using the settings below.
+// - display:      optional model shown in the shop only (e.g. a toy posed opened up); printing uses `model`
 // - settings:     slicer settings that differ from PRINT_DEFAULTS (below) for this toy
 // - pictures:     true = the shop shows pictures from public/toy-pictures/ (made by `npm run pictures`)
 //                 instead of the spinnable 3D model, because the model file must stay private
@@ -16,6 +17,20 @@
 // - grams:        the filament weight Bambu Studio shows after slicing
 // - colors:       which colors this toy can be printed in (ids from COLORS below)
 export const TOYS = [
+  // ---- Advanced: working machines that come off the printer already put together ----
+  { id: "gears", name: "Gear Bearing", emoji: "⚙️", price: 400, about: "A real gearbox! Turn the middle and all 7 gears spin together.",
+    model: "/models/gears.stl", file: "gears.3mf", printMinutes: 58, grams: 21,
+    colors: ["blue", "red", "green", "purple", "black", "white"],
+    source: { designer: "Han", license: "Han's own design (inspired by the classic print-in-place planetary gear bearing)", commercialUse: true },
+    settings: { walls: 3, infill: "20% gyroid",
+      notes: "Print-in-place: 7 herringbone gears print already meshed. Don't move them apart in the slicer. Keep Elephant foot compensation on (0.15 mm) so the bottom layer doesn't glue the gears together. After printing, hold the ring and twist the middle back and forth (a hex key or pencil in the hex hole helps) until everything turns smoothly." } },
+  { id: "gyro", name: "Gyro Sphere", emoji: "🌐", price: 400, about: "5 shells around a ball. Every shell flips all the way over!",
+    model: "/models/gyro.stl", display: "/models/gyro-open.stl", file: "gyro.3mf", printMinutes: 59, grams: 22,
+    colors: ["purple", "blue", "red", "green", "yellow", "black", "white"],
+    source: { designer: "Han", license: "Han's own design (inspired by the popular print-in-place gyroscopes)", commercialUse: true },
+    settings: { infill: "15% gyroid",
+      notes: "Print-in-place: 6 parts (a ball and 5 shells) print already joined on cone pins. No supports. Keep Elephant foot compensation on. After printing, gently rock each shell on its pins, starting from the outside, until it flips all the way around." } },
+
   // ---- The world's most printed 3D model, downloaded from its official site ----
   // 3DBenchy (3dbenchy.com) is in the public domain: free to print, share and sell.
   // Its model is big (11 MB), so the shop shows pictures (`npm run pictures`) and the model
