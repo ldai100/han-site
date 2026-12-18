@@ -45,6 +45,18 @@ Each print ticket at `/admin` shows the order picture and all of that, plus a
 | `CODE-toy.gcode.3mf` | The sliced print file, if the toy has been sliced (otherwise the ticket says to slice the model with the listed settings) |
 | `CODE-order.json` | The same details, for computers |
 
+**Checked on the X2D:** `npm run check-x2d` slices every toy with Bambu Studio's own
+"Bambu Lab X2D 0.4 nozzle" profile (Bambu Studio must be installed: `brew install --cask bambu-studio`)
+and prints each one's time and grams; the shop's `printMinutes` and `grams` come from it.
+It also re-makes the ready-to-print projects for the multi-color figures
+(`public/print-files/dragon3d-x2d.gcode.3mf`, `deer3d-x2d.gcode.3mf`): 0.16 mm layers, tree supports,
+prime tower, colors already on filaments 1/2 (and 3). Open one in Bambu Studio, set filament 1 to the
+ordered color, Slice, Print.
+
+**Multi-color figures** (`npm run figures`, `scripts/design-figures.mjs`) are sculpted in 3D and split into
+color parts. Their shop model is a colored STL: faces in the kid's picked color are stored as magenta and
+painted at view time; the detail colors are fixed.
+
 The X2D can't clear its own bed, so the default is **one print job per night**.
 
 ### Safety and limits
