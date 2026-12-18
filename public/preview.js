@@ -2,7 +2,7 @@
 // Uses three.js from /vendor (no outside servers).
 import * as THREE from "three";
 import { OrbitControls } from "/vendor/OrbitControls.js";
-import { loadModel, prepareGeometry, addLights, sizeText, renderToyPicture, frameCamera } from "/render-toy.js";
+import { loadModel, prepareGeometry, addLights, sizeText, renderToyPicture, frameCamera, paint } from "/render-toy.js";
 
 const box = document.getElementById("preview");
 const canvasBox = document.getElementById("preview-canvas");
@@ -39,6 +39,8 @@ controls.autoRotateSpeed = 2.5;
 controls.addEventListener("start", () => (controls.autoRotate = false)); // stop spinning once they grab it
 
 const material = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.55, metalness: 0.05 });
+const colorMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.05 }); // multi-color toys
+let lastHex = "#9ca3af";
 let mesh = null;
 let current = null;
 
@@ -52,8 +54,12 @@ function resize() {
 }
 new ResizeObserver(resize).observe(canvasBox);
 
-async function show({ model, hex, pictures, colorId, credit }) {
-  if (hex) material.color.set(hex);
+async function show({ model, hex, pictures, colorId, credit, view }) {
+  if (hex) {
+    lastHex = hex;
+    material.color.set(hex);
+    if (mesh) paint(mesh.geometry, hex);
+  }
   showCredit(credit);
   box.hidden = false;
 
@@ -84,11 +90,11 @@ async function show({ model, hex, pictures, colorId, credit }) {
     const geo = prepareGeometry(await loadModel(model));
     if (model !== current) return; // they picked something else while it loaded
     if (mesh) scene.remove(mesh);
-    mesh = new THREE.Mesh(geo, material);
+    mesh = new THREE.Mesh(geo, paint(geo, lastHex) ? colorMaterial : material);
     scene.add(mesh);
 
     resize();
-    frameCamera(camera, geo.boundingSphere.radius, 1.1);
+    frameCamera(camera, geo.boundingSphere.radius, 1.1, view || undefined);
     controls.target.set(0, 0, 0);
     controls.autoRotate = true;
 

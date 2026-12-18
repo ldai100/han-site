@@ -21,8 +21,8 @@ const PAGE = `<!DOCTYPE html><html><head>
 <script type="importmap">{ "imports": { "three": "/vendor/three.module.min.js" } }</script>
 <script type="module">
   import { renderToyPicture } from "/render-toy.js";
-  window.renderOne = async (model, hex, size) => {
-    const blob = await renderToyPicture(model, hex, { size });
+  window.renderOne = async (model, hex, size, view) => {
+    const blob = await renderToyPicture(model, hex, { size, view });
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let s = ""; for (const b of bytes) s += String.fromCharCode(b);
     return btoa(s);
@@ -62,9 +62,9 @@ try {
   for (let i = 0; i < 40 && !(await run("window.ready === true")).result?.result?.value; i++) await sleep(250);
 
   await mkdir(OUT, { recursive: true });
-  const render = async (toy, colorId, size, name) => {
+  const render = async (toy, colorId, size, name, view) => {
     const color = COLORS.find((c) => c.id === colorId);
-    const r = await run(`renderOne(${JSON.stringify(toy.display || toy.model)}, ${JSON.stringify(color.hex)}, ${size})`);
+    const r = await run(`renderOne(${JSON.stringify(toy.display || toy.model)}, ${JSON.stringify(color.hex)}, ${size}, ${JSON.stringify(view || toy.view || null)} || undefined)`);
     const b64 = r.result?.result?.value;
     if (!b64) throw new Error(`Couldn't render ${toy.id} in ${colorId}: ${JSON.stringify(r.result?.exceptionDetails?.exception?.description || r)}`);
     await writeFile(join(OUT, name), Buffer.from(b64, "base64"));
@@ -72,7 +72,8 @@ try {
   };
   if (process.env.PREVIEW) { // PREVIEW=<toy id>: one big picture, for checking a new design
     const toy = process.env.MODEL ? { id: process.env.PREVIEW, model: process.env.MODEL, colors: ["red"] } : TOYS.find((t) => t.id === process.env.PREVIEW);
-    await render(toy, process.env.COLOR || toy.colors[0], 1000, `${toy.id}-preview.png`);
+    const views = process.env.VIEWS ? process.env.VIEWS.split(";").map((v) => v.split(",").map(Number)) : [undefined];
+    for (const [i, v] of views.entries()) await render(toy, process.env.COLOR || toy.colors[0], 1000, `${toy.id}-preview${i || ""}.png`, v);
   }
   else for (const toy of TOYS.filter((t) => t.model)) {
     // Every toy gets a small picture for its card in the toy list.

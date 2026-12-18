@@ -38,12 +38,12 @@ export function addLights(scene) {
 }
 
 // Put the camera at a high 3/4 view (most toys are flat, so look down on them), far enough back that the whole toy fits with some margin.
-export function frameCamera(camera, radius, margin = 1.2) {
+export function frameCamera(camera, radius, margin = 1.2, view = [1.1, 2.4, 1.7]) {
   const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
   const fitHeight = radius / Math.sin(halfFov);
   const fitWidth = radius / Math.sin(Math.atan(Math.tan(halfFov) * camera.aspect));
   const dist = Math.max(fitHeight, fitWidth) * margin;
-  camera.position.set(1.1, 2.4, 1.7).normalize().multiplyScalar(dist);
+  camera.position.set(...view).normalize().multiplyScalar(dist);
   camera.near = radius / 50;
   camera.far = dist + radius * 10;
   camera.lookAt(0, 0, 0);
@@ -57,10 +57,32 @@ export function sizeText(geo) {
   return `About ${cm(s.x)} × ${cm(s.z)} cm, ${cm(s.y)} cm thick`;
 }
 
+// Multi-color models (made by scripts/design-figures.mjs) are STLs with face colors. Faces in the
+// toy's main color come in as magenta; paint them the color the kid picked. Returns false for
+// ordinary one-color models.
+export function paint(geo, hex) {
+  const c = geo.attributes.color;
+  if (!c) return false;
+  if (!geo.userData.main) {
+    const main = [];
+    for (let i = 0; i < c.count; i++) if (c.getX(i) > 0.99 && c.getY(i) < 0.01 && c.getZ(i) > 0.99) main.push(i);
+    geo.userData.main = main;
+  }
+  const col = new THREE.Color(hex);
+  for (const i of geo.userData.main) c.setXYZ(i, col.r, col.g, col.b);
+  c.needsUpdate = true;
+  return true;
+}
+
+export function makeMaterial(geo, hex) {
+  if (paint(geo, hex)) return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.05 });
+  return new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.05 });
+}
+
 // Returns a Blob (PNG) of the model in the given color, on a soft background.
-export async function renderToyPicture(modelUrl, hex, { size = 800, label = "" } = {}) {
+export async function renderToyPicture(modelUrl, hex, { size = 800, label = "", view } = {}) {
   const geo = prepareGeometry(await loadModel(modelUrl));
-  const material = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.05 });
+  const material = makeMaterial(geo, hex);
   const scene = new THREE.Scene();
   addLights(scene);
   scene.add(new THREE.Mesh(geo, material));
@@ -69,7 +91,7 @@ export async function renderToyPicture(modelUrl, hex, { size = 800, label = "" }
   // Flat toys (most of them) look small inside their bounding sphere from above, so zoom in a bit.
   const sz = geo.boundingBox.getSize(new THREE.Vector3());
   const flat = sz.y < 0.25 * Math.max(sz.x, sz.z) ? 0.86 : 1;
-  frameCamera(camera, geo.boundingSphere.radius * flat, label ? 1.25 : 1.15);
+  frameCamera(camera, geo.boundingSphere.radius * flat, label ? 1.25 : 1.15, view);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);

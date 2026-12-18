@@ -59,6 +59,7 @@ export default {
           model: t.pictures ? null : t.display || t.model,
           pictures: t.pictures && t.model ? `/toy-pictures/${t.id}` : null,
           thumb: t.model ? `/toy-pictures/${t.id}-thumb.png` : null,
+          view: t.view || null,
           credit: t.source && t.source.site
             ? { designer: t.source.designer, site: t.source.site, url: t.source.url, license: t.source.license }
             : t.source ? { designer: t.source.designer } : null,

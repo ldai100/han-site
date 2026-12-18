@@ -8,6 +8,7 @@
 // - file:         the sliced print file in public/print-files/ (grown-ups only), made in Bambu Studio
 //                 for the X2D (File → Export → Export plate sliced file). null = not sliced yet;
 //                 the grown-up slices the model at print time using the settings below.
+// - view:         optional camera direction [x, y, z] for the toy's pictures (upright figures look best from the side)
 // - display:      optional model shown in the shop only (e.g. a toy posed opened up); printing uses `model`
 // - settings:     slicer settings that differ from PRINT_DEFAULTS (below) for this toy
 // - pictures:     true = the shop shows pictures from public/toy-pictures/ (made by `npm run pictures`)
@@ -17,6 +18,26 @@
 // - grams:        the filament weight Bambu Studio shows after slicing
 // - colors:       which colors this toy can be printed in (ids from COLORS below)
 export const TOYS = [
+  // ---- Real 3D figures in several colors (scripts/design-figures.mjs) ----
+  // The .3mf already has each color part on its own filament: 1 = the color the kid picks,
+  // 2 (and 3) = the fixed detail colors below. The shop's model shows the details in their colors.
+  { id: "dragon3d", name: "Real Dragon", emoji: "🐲", price: 800,
+    about: "A real 3D dragon! Scaly body, golden belly, horns, back spines, claws and big golden wings.",
+    model: "/models/dragon3d.stl", file: "dragon3d.3mf", view: [0.75, 0.32, 1], printMinutes: 420, grams: 60,
+    colors: ["red", "green", "blue", "purple", "black"],
+    source: { designer: "Han", license: "Han's own design", commercialUse: true },
+    settings: { process: "0.12mm Fine", filaments: "Slot 1 = the picked color (body). Slot 2 = Yellow (gold belly, horns, spines, claws, wing skin and eyes).",
+      supports: "On: tree (auto), on build plate only. The wings, belly, chin and tail need them.", infill: "15% gyroid", walls: 3,
+      notes: "Multi-color figure: open dragon3d.3mf and check the two parts are on filament 1 and 2 (Bambu Studio reads this from the file). 172 × 130 × 94 mm. The wing skin is thin (1.3 mm): remove supports under the wings slowly. Print time is a guess until it's sliced." } },
+  { id: "deer3d", name: "Real Deer", emoji: "🦌", price: 800,
+    about: "A real 3D stag with big antlers, standing on a little base. Brown coat, cream belly and antlers, black nose and hooves.",
+    model: "/models/deer3d.stl", file: "deer3d.3mf", view: [0.75, 0.3, 1], printMinutes: 360, grams: 45,
+    colors: ["brown"],
+    source: { designer: "Han", license: "Han's own design", commercialUse: true },
+    settings: { process: "0.12mm Fine", filaments: "Slot 1 = Brown (coat). Slot 2 = White or cream (belly, throat, muzzle, tail, antlers). Slot 3 = Black (eyes, nose, hooves, base).",
+      supports: "On: tree (auto), on build plate only. The belly, head, chin and antlers need them.", infill: "15% gyroid", walls: 3,
+      notes: "3-color figure: open deer3d.3mf and check the parts are on filaments 1, 2 and 3. 106 × 44 × 152 mm, it stands on its own base. Antler tips are thin: peel supports off gently. Print time is a guess until it's sliced." } },
+
   // ---- Sculpted: Han's most detailed design ----
   // The full model is big (19 MB), so it lives with the print files; the shop shows a lighter copy.
   { id: "rose", name: "Rose Dragon", emoji: "🌹", price: 600,
@@ -151,6 +172,7 @@ export const COLORS = [
   { id: "purple", name: "Purple", hex: "#a855f7", material: "PLA", inStock: true, amsSlot: null },
   { id: "black",  name: "Black",  hex: "#111827", material: "PLA", inStock: true, amsSlot: null },
   { id: "white",  name: "White",  hex: "#f9fafb", material: "PLA", inStock: true, amsSlot: null },
+  { id: "brown",  name: "Brown",  hex: "#8b5a2b", material: "PLA", inStock: true, amsSlot: null },
 ];
 
 // What a 1 kg spool of filament costs you, in cents. Used to show the real material cost of each print.

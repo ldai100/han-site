@@ -62,7 +62,7 @@ function updatePreview() {
   $("preview-emoji").textContent = toy.emoji;
   window.lastToyPreview = {
     model: toy.model, hex: color ? color.hex : "#9ca3af",
-    pictures: toy.pictures, colorId: color ? color.id : toy.colors[0], credit: toy.credit,
+    pictures: toy.pictures, colorId: color ? color.id : toy.colors[0], credit: toy.credit, view: toy.view,
   };
   document.dispatchEvent(new CustomEvent("toy-preview", { detail: window.lastToyPreview }));
 }
