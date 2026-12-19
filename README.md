@@ -143,8 +143,8 @@ Edit `src/catalog.js`, then `npm run deploy`. Don't change a toy's `id` after pe
 - **Sliced it?** Save the print file in `public/print-files/` and set the toy's `file`. New orders then include it in their print package.
 - **Where models come from**: Han can design them (e.g. in Tinkercad, free) or download them. Many downloaded models (e.g. from MakerWorld or Printables) don't allow selling prints. Check the license says commercial use is OK before charging for one.
 - Model files in `public/models/` can be downloaded by anyone who visits the site.
-- **The shop has three toys**: the Flapping Dragon kit and the multi-color Real Dragon and Real Deer figures. (Earlier toys, like the flexi animals and Benchy, were removed in December 2026; they're in git history.)
-- **Real Dragon and Real Deer** are sculpted in `scripts/design-figures.mjs`. `npm run figures` writes their `.3mf` into `incoming/` and `public/print-files/` plus the colored shop models in `public/models/`.
+- **The shop has three toys**: the Flapping Dragon kit and the multi-color Cloud Dragon (a Chinese dragon display piece) and Real Deer figures. (Earlier toys, like the flexi animals and Benchy, were removed in December 2026; they're in git history.)
+- **Cloud Dragon (shop id `dragon3d`) and Real Deer** are sculpted in `scripts/design-figures.mjs`. `npm run figures` writes their `.3mf` into `incoming/` and `public/print-files/` plus the colored shop models in `public/models/`.
 - **Flapping Dragon** is a crank-powered automaton kit (19 printed parts, filament pins). Its mechanism is designed and motion-checked with [cadsmith](https://github.com/JonFermin/cadsmith) (MIT), a build123d CAD skill for Claude Code, kept outside this repo in `../tools/cadsmith`: copy `scripts/automaton/dragon_automaton.py` to its `output/` folder and run `uv run mech run output/dragon_automaton.py -p frames=361`, then copy `output/dragon_automaton.mech/` to `incoming/automaton/mech/`. `npm run automaton` sculpts the body, head and wings around that mechanism (cutting away everywhere a moving part passes, then re-checking a whole turn for collisions), and writes the shop model and the three print plates into `incoming/automaton/`. The assembly steps are in `src/catalog.js` and on the print ticket.
 - `npm run check-x2d` slices all of them for the X2D and makes the ready-to-print projects in `public/print-files/` (`ONLY=automaton` for just the kit). Run the design scripts and then this before deploying from a fresh checkout, because `incoming/` and `public/print-files/` aren't committed.
 - **Card pictures**: `npm run pictures` makes a small picture for every toy's card, and big per-color pictures for toys with `pictures: true`.
@@ -154,6 +154,6 @@ Edit `src/catalog.js`, then `npm run deploy`. Don't change a toy's `id` after pe
 ## Roadmap
 
 - [ ] Real ordering and payment (replacing pretend coins)
-- [ ] Print a Real Dragon and Real Deer and check the result
+- [ ] Print a Cloud Dragon and Real Deer and check the result
 - [ ] Real photos of finished prints next to the 3D preview
 - [ ] Maybe later: automatic printing (would need the X2D in LAN Only + Developer Mode, e.g. with Bambuddy)
