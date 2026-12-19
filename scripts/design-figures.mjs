@@ -11,6 +11,7 @@
 // All sizes are millimeters; z = 0 is the print bed, figures face +x.
 import { writeFileSync, mkdirSync } from "node:fs";
 import Module from "manifold-3d";
+import { cloudDragon } from "./figures/cloud-dragon.mjs";
 import { sub, dot, len, mix, clamp, mirrorY, smin, roundCone, ellipsoid, triangle, unit, Sculpture, hash, cells, noise, crcTable, crc32, zip, xml } from "./lib/sculpt.mjs";
 
 const wasm = await Module();
@@ -88,6 +89,22 @@ ${parts.map((p, i) => `    <part id="${i + 1}" subtype="normal_part">
     ["Metadata/model_settings.config", config],
   ]));
 
+  // CROP="x0,y0,z0,x1,y1,z1": also write <id>-crop.stl, just that box, for close-up pictures while designing.
+  if (process.env.CROP) {
+    const c = process.env.CROP.split(",").map(Number), box = Manifold.cube([c[3] - c[0], c[4] - c[1], c[5] - c[2]]).translate([c[0], c[1], c[2]]);
+    writeColoredStl(parts.map((p) => ({ ...p, mesh: p.mesh.intersect(box) })), shift, `${fig.id}-crop.stl`);
+  }
+  writeColoredStl(parts, shift, `${fig.id}.stl`);
+
+  const size = [0, 1, 2].map((i) => (b.max[i] - b.min[i]).toFixed(0)).join(" × ");
+  const vol = all.volume(), area = all.surfaceArea(), shell = Math.min(vol, area * 0.85);
+  const grams = Math.round(((shell + (vol - shell) * 0.15) / 1000) * 1.24);
+  const ok = parts.every((p) => p.mesh.status() === "NoError" && !p.mesh.isEmpty());
+  console.log(`${fig.id}.3mf  ${size} mm  ~${grams} g (+ supports)  parts: ${parts.map((p) => `${p.color.label} ${Math.round(p.mesh.volume() / 1000 * 1.24 * 0.4)}g`).join(", ")}  ${ok ? "✓" : "⚠️ EMPTY OR BROKEN PART"}`);
+}
+
+// Colored STL for the shop (and close-up crops while designing).
+function writeColoredStl(parts, shift, name) {
   // Colored STL for the shop: color 1 ("main") faces are left for the shop to paint in the picked
   // color; the other parts carry their fixed colors (VisCAM-style face colors).
   const tris = [];
@@ -106,217 +123,10 @@ ${parts.map((p, i) => `    <part id="${i + 1}" subtype="normal_part">
     [...nn, ...a, ...bb, ...c].forEach((x, j) => buf.writeFloatLE(x + (j >= 3 ? shift[j % 3] : 0), o + j * 4));
     buf.writeUInt16LE(packed, o + 48);
   }
-  writeFileSync(new URL(`${fig.id}.stl`, MODELS), buf);
-
-  const size = [0, 1, 2].map((i) => (b.max[i] - b.min[i]).toFixed(0)).join(" × ");
-  const vol = all.volume(), area = all.surfaceArea(), shell = Math.min(vol, area * 0.85);
-  const grams = Math.round(((shell + (vol - shell) * 0.15) / 1000) * 1.24);
-  const ok = parts.every((p) => p.mesh.status() === "NoError" && !p.mesh.isEmpty());
-  console.log(`${fig.id}.3mf  ${size} mm  ~${grams} g (+ supports)  parts: ${parts.map((p) => `${p.color.label} ${Math.round(p.mesh.volume() / 1000 * 1.24 * 0.4)}g`).join(", ")}  ${ok ? "✓" : "⚠️ EMPTY OR BROKEN PART"}`);
+  writeFileSync(new URL(name, MODELS), buf);
 }
 
-// =====================================================================================
-// 🐉 Cloud Dragon: a Chinese dragon (龙) coiled around a pillar of clouds, chasing the flaming pearl.
-// A display piece: long scaly serpent body, deer antlers, flowing whiskers, mane and beard,
-// four clawed legs, a fin crest down the back and a flame tail.
-// Colors: 1 = body (the color the kid picks), 2 = gold (belly, mane, fins, antlers, whiskers,
-// claws, eyes, flames, and the golden clouds, pearl and teeth).
-// =====================================================================================
-function dragon() {
-  const s = new Sculpture();
-  const BT = 11;                                         // top of the cloud base
-  const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-  const scl = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  const UP = [0, 0, 1];
-  // Catmull-Rom curve through [x, y, z, r] points, n samples per span.
-  const spline = (pts, n) => {
-    const out = [];
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = pts[Math.max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(i + 2, pts.length - 1)];
-      for (let j = 0; j < n; j++) {
-        const t = j / n, t2 = t * t, t3 = t2 * t;
-        out.push(p1.map((_, k) => 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)));
-      }
-    }
-    out.push(pts[pts.length - 1].slice());
-    return out;
-  };
-  // A flame-shaped tuft: from base, out along dir, curling toward curl. Used for mane, fins, beard, fire.
-  const flame = (group, base, dir, l, r, curl = [0, 0, 0], k = 0.8) => {
-    const d = unit(dir);
-    s.tube(group, [[...base, r], [...add(add(base, d, l * 0.45), curl, 0.35), r * 0.7], [...add(add(base, d, l * 0.8), curl, 0.8), r * 0.4], [...add(add(base, d, l), curl, 1.25), 0.3]], k);
-  };
-
-  // ---------- the body: a 1½-turn coil around the cloud pillar, then the neck over the top ----------
-  const spine = [];   // { p, r, guide } — guide points roughly toward the belly
-  const T0 = -2 * Math.PI, T1 = Math.PI;
-  for (let th = T0; th <= T1 + 1e-6; th += 0.05) {
-    const tau = (th - T0) / (T1 - T0);
-    const R = mix(37, 23.5, ss(0, 0.4, tau));
-    const r = 1.0 + 7.5 * Math.sin(Math.min(tau / 0.4, 1) * Math.PI / 2) - 1.2 * ss(0.55, 1, tau);
-    const u = clamp((tau - 0.1) / 0.9, 0, 1);
-    const z = BT + r * 0.75 + 64 * (0.3 * u * u * (3 - 2 * u) + 0.7 * u);
-    const o = [Math.cos(th), Math.sin(th), 0];
-    spine.push({ p: [R * o[0], R * o[1], z], r, guide: unit([-o[0] * 0.3, -o[1] * 0.3, -1]), tau, th });
-  }
-  const end = spine[spine.length - 1], prev = spine[spine.length - 3];
-  const neckCtl = [[...prev.p, prev.r], [...end.p, end.r], [-20, -11, 90, 7.0], [-12, -15, 100, 6.6], [-2, -12, 107, 6.3], [6, -6, 110, 6.6]];
-  const neck = spline(neckCtl, 8).slice(9);       // skip the span that repeats the coil
-  neck.forEach((q, i) => spine.push({ p: q.slice(0, 3), r: q[3], guide: unit([mix(0.9, 0.25, i / neck.length), 0.1, -1]), tau: 1 + i / neck.length, neck: true }));
-  // arc length and belly direction (guide made square to the body)
-  let arc = 0;
-  spine.forEach((q, i) => {
-    const a = spine[Math.max(i - 1, 0)].p, b = spine[Math.min(i + 1, spine.length - 1)].p;
-    q.t = unit(sub(b, a));
-    q.belly = unit(sub(q.guide, scl(q.t, dot(q.guide, q.t))));
-    q.side = cross(q.t, q.belly);
-    if (i) arc += len(sub(q.p, spine[i - 1].p));
-    q.s = arc;
-  });
-  s.tube("body", spine.map((q) => [...q.p, q.r]), 2.5);
-  const at = (tau) => spine.reduce((a, b) => (Math.abs(b.tau - tau) < Math.abs(a.tau - tau) ? b : a));
-
-  // Fin crest down the back, from behind the head to the tail, and a flame fan at the tail tip.
-  for (let i = 3; i < spine.length - 10; i += 2) {
-    const q = spine[i], back = scl(q.belly, -1), h = 1.2 + q.r * 0.55;
-    const base = add(q.p, back, q.r * 0.8);
-    s.tube("fin", [[...base, Math.max(0.8, q.r * 0.2)], [...add(add(base, back, h), q.t, -h * 0.75), 0.3]], 0.7);
-  }
-  const tip = spine[0];
-  for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) {
-    const d = unit(add(scl(tip.t, -1), tip.side, a));
-    flame("flame", add(tip.p, tip.t, 1.5), add(d, UP, 0.25), 13 - Math.abs(a) * 3, 1.5, scl(tip.side, a * 3 + 2));
-  }
-  // Mane: gold flames streaming back along the neck.
-  for (let i = spine.length - 4; i > spine.length - 40; i -= 3) {
-    const q = spine[i], back = scl(q.belly, -1);
-    for (const sd of [-1, 1]) {
-      const base = add(add(q.p, back, q.r * 0.55), q.side, sd * q.r * 0.45);
-      flame("mane", base, add(add(back, q.side, sd * 0.7), q.t, -0.9), 11, 1.8, scl(q.t, -4));
-    }
-  }
-
-  // ---------- clouds: a puffy base and a pillar of billows, with ruyi curls around the rim ----------
-  s.blob("cloud", [0, 0, 3], [50, 47, 8], 3);
-  for (let i = 0; i < 14; i++) {
-    const a = i * Math.PI * 2 / 14 + 0.3 * Math.sin(i * 2.3);
-    s.blob("cloud", [41 * Math.cos(a), 39 * Math.sin(a), 6], [11.5, 11.5, 6.5], 3);
-    if (i % 2) { // a spiral curl on the rim, like carved Chinese clouds
-      const c = [50.5 * Math.cos(a), 48 * Math.sin(a), 6.5], tg = [-Math.sin(a), Math.cos(a), 0], pts = [];
-      for (let k = 0; k <= 16; k++) { const w = k / 16 * Math.PI * 2.4, rr = 5 * (1 - k / 20); pts.push([...add(add(c, tg, rr * Math.cos(w)), UP, rr * Math.sin(w)), 1.4 - k * 0.03]); }
-      s.tube("cloud", pts, 0.6);
-    }
-  }
-  for (let k = 0; k <= 10; k++) for (let j = 0; j < 3; j++) {
-    const a = k * 1.1 + j * 2.09, rad = 11.5 - k * 0.25;
-    s.blob("cloud", [5.5 * Math.cos(a), 5.5 * Math.sin(a), 12 + k * 6.8], [rad, rad, 6.5], 3);
-  }
-  // The flaming pearl, held up in the dragon's front claw beside its face.
-  const PEARL = [33, -25, 90];
-  s.blob("pearl", PEARL, [6.5, 6.5, 6.5], 0.5);
-  for (const [a, l] of [[-1, 10], [-0.5, 13], [0, 15], [0.5, 13], [1, 10]]) flame("flame", add(PEARL, [-2.5 + Math.abs(a), a * 4, 3.5]), [-0.35, a * 0.7, 1], l, 2, [-4, a * 2.5, 0]);
-  // ---------- legs ----------
-  const claws = (palm, fwd, down, n = 4) => {
-    const sideAx = unit(cross(fwd, down));
-    for (let i = 0; i < n; i++) {
-      const a = (i - (n - 1) / 2) * 0.42, d = unit(add(fwd, sideAx, Math.tan(a)));
-      const knuckle = add(add(palm, d, 4.5), down, 0.5);
-      s.tube("leg", [[...palm, 2], [...knuckle, 1.3]], 1);
-      s.tube("claw", [[...knuckle, 1.15], [...add(add(knuckle, d, 2.4), down, 1.2), 0.8], [...add(add(knuckle, d, 3.4), down, 3.2), 0.25]], 0.4);
-    }
-  };
-  const leg = (pts, tuftAt, tuftDir) => {
-    s.tube("leg", pts, 2.5);
-    for (const a of [-0.5, 0, 0.5]) flame("mane", pts[tuftAt].slice(0, 3), add(tuftDir, [0, 0, a]), 8, 1.4, [0, 0, a * 2]);
-  };
-  // Back legs: one stands on the cloud base, the other grips the pillar.
-  const hb = at(0.3), o = [Math.cos(hb.th), Math.sin(hb.th), 0];
-  const foot = [hb.p[0] + o[0] * 21 - hb.t[0] * 3, hb.p[1] + o[1] * 21 - hb.t[1] * 3, BT + 2.4];
-  leg([[...add(hb.p, o, 3), 6.5], [...add(add(add(hb.p, o, 14), UP, 6), hb.t, -2), 4.6], [...add(foot, UP, 7), 3.2], [...foot, 2.6]], 1, scl(hb.t, -1));
-  claws(foot, unit([hb.t[0], hb.t[1], 0]), [0, 0, -1]);
-  const th2 = hb.th + 0.45, hp = [15.5 * Math.cos(th2), 15.5 * Math.sin(th2), hb.p[2] + 15];
-  leg([[...add(hb.p, UP, 4), 6], [...add(add(add(hb.p, UP, 12), hb.t, 6), o, -2), 4.2], [...add(hp, o, 3), 3], [...add(hp, [Math.cos(th2), Math.sin(th2), 0], 1.5), 2.4]], 1, scl(hb.t, -1));
-  claws(add(hp, [Math.cos(th2), Math.sin(th2), 0], 1.5), UP, [-Math.cos(th2), -Math.sin(th2), 0]);
-  // Front legs: one grips the top of the pillar, one reaches for the pearl.
-  leg([[-19, -4, 85, 5.6], [-12, 4, 92, 4.2], [-7, 7, 85, 3.1], [-4, 7, 82, 2.6]], 1, [-1, 0, 0.3]);
-  claws([-4, 7, 82], unit([1, 0.3, 0]), [0, 0, -1]);
-  leg([[-15, -17, 91, 5.6], [-2, -29, 94, 4.2], [16, -28, 88, 3.1], [24, -27, 86, 2.6]], 1, [-1, -0.3, 0.3]);
-  claws([25, -27, 86], unit([1, 0.15, 0.35]), unit([0.2, 0.6, 0.2]));   // fingers curl around the pearl
-
-  // ---------- head: built in its own frame (f = forward, sd = side, up) ----------
-  const H0 = spine[spine.length - 1].p, f = unit([1, -0.12, -0.32]), sd = unit(cross(f, UP)), up = cross(sd, f);
-  const L = (a, b, c) => add(add(add(H0, f, a), sd, b), up, c);
-  const AX = [f, sd, up];
-  s.blob("head", L(5, 0, 2), [10, 7.5, 7.5], 3, AX);                              // skull
-  s.blob("head", L(13, 0, 5.5), [7, 5.5, 4], 2.5, AX);                            // forehead
-  s.tube("head", [[...L(9, 0, 1), 6.2], [...L(21, 0, 0), 4.6], [...L(30, 0, 1), 4]], 2.5); // upper jaw
-  s.blob("head", L(31.5, 0, 3), [4, 5.2, 3.4], 1.5, AX);                          // big upturned nose
-  s.blob("head", L(24, 0, 4.2), [6, 3, 2], 1.5, AX);                              // nose ridge
-  s.tube("head", [[...L(6, 0, -4), 4.6], [...L(17, 0, -9), 3.2], [...L(27, 0, -12), 2.4]], 2); // open lower jaw
-  s.blob("head", L(27.5, 0, -12.5), [2.8, 3.2, 2.4], 1, AX);                     // chin
-  s.tube("head", [[...L(12, 0, -3.5), 2], [...L(21, 0, -6), 1.6], [...L(29, 0, -4.5), 1.1], [...L(32, 0, -1.5), 0.7]], 1); // curled tongue
-  for (const y of [1, -1]) {
-    s.cut(L(34.5, 2.6 * y, 4.4), 1.4);                                            // nostril
-    s.blob("head", L(15, 5 * y, 7.2), [5, 2.6, 2.2], 1.5, AX);                    // brow ridge
-    s.blob("eye", L(16, 5.4 * y, 4.2), [2.9, 2.3, 2.7], 0.6, AX);                 // bulging eye
-    s.cut(L(18.7, 6.2 * y, 4.6), 0.9);                                            // pupil (a dimple)
-    s.blob("head", L(8, 6.8 * y, -1), [6, 3.2, 4.5], 2, AX);                      // cheek
-    s.tube("tooth", [[...L(28, 3.2 * y, -2.5), 1.3], [...L(28.8, 3.2 * y, -7), 0.3]], 0.5);   // upper fang
-    s.tube("tooth", [[...L(24.5, 2.6 * y, -10), 1.1], [...L(25, 2.6 * y, -6.5), 0.25]], 0.4); // lower fang
-    for (const a of [14, 18, 22]) s.tube("tooth", [[...L(a, 4 * y, -3.4), 0.8], [...L(a, 4 * y, -5.5), 0.25]], 0.3);
-    // flaming brows, cheek mane and the long whiskers
-    s.tube("mane", [[...L(15, 5.5 * y, 8), 1.8], [...L(8, 8 * y, 12), 1.2], [...L(1, 9 * y, 13), 0.5]], 0.8);
-    for (const [c, l] of [[2, 13], [-4, 12], [-9, 10]]) flame("mane", L(4, 7.5 * y, c), add(add(scl(f, -1), sd, 0.9 * y), up, c * 0.05), l, 1.9, scl(up, c < 0 ? -2 : 1.5));
-    s.tube("whisker", spline([[...L(31, 4 * y, 0), 1.4], [...L(35, 11 * y, 3), 1.2], [...L(29, 18 * y, 1), 1.05], [...L(18, 21 * y, -5), 0.95], [...L(6, 20 * y, -2), 0.85], [...L(-6, 22 * y, -8), 0.75], [...L(-15, 19 * y, -4), 0.6]], 4), 0.6);
-    // deer antlers, sweeping back, two tines each
-    s.tube("antler", [[...L(3, 3.5 * y, 8), 2.4], [...L(-3, 6 * y, 15), 2], [...L(-11, 8 * y, 20), 1.6], [...L(-20, 8 * y, 22), 1.1], [...L(-27, 6 * y, 21), 0.6]], 1);
-    s.tube("antler", [[...L(-3, 6 * y, 15), 1.4], [...L(0, 8 * y, 22), 0.9], [...L(-2, 9 * y, 26), 0.5]], 0.6);
-    s.tube("antler", [[...L(-12, 8 * y, 20), 1.2], [...L(-12, 11 * y, 26), 0.5]], 0.6);
-  }
-  for (const b of [-2, 0, 2]) flame("mane", L(26, b, -14), add(scl(f, -0.6), up, -1), 9, 1.8, scl(f, -2)); // beard
-  for (const b of [-3, 0, 3]) flame("mane", L(0, b, 7), add(scl(f, -1), up, 0.35), 12, 2, scl(up, -2));     // back of the head
-  s.build();
-
-  // Belly: the side of the body facing its guide direction, in gold plates.
-  const nearest = (p) => {
-    let best = 1e9, out = null;
-    for (let i = 0; i < spine.length - 1; i++) {
-      const a = spine[i], b = spine[i + 1], ab = sub(b.p, a.p), t = clamp(dot(sub(p, a.p), ab) / dot(ab, ab), 0, 1);
-      const q = add(a.p, ab, t), d = len(sub(p, q));
-      if (d < best) { best = d; out = { c: q, r: mix(a.r, b.r, t), belly: t < 0.5 ? a.belly : b.belly, s: mix(a.s, b.s, t) }; }
-    }
-    return out;
-  };
-  const isBelly = (p, g) => {
-    if ((g.body ?? 99) > Math.min(g.leg ?? 99, g.head ?? 99, g.cloud ?? 99) + 0.5) return null;
-    const n = nearest(p);
-    return dot(sub(p, n.c), n.belly) > n.r * 0.3 ? n : null;
-  };
-  const GOLD = ["mane", "fin", "antler", "claw", "whisker", "eye", "flame"], WHITE = ["cloud", "pearl", "tooth"];
-  const minOf = (g, ks) => Math.min(...ks.map((k) => g[k] ?? 99));
-  return {
-    id: "dragon3d", title: "Cloud Dragon", sculpt: s, simplify: 0.06, // keeps the files under the 25 MB limit; finer than the nozzle can print anyway
-    description: "Multi-color Chinese dragon display piece: a long scaly dragon coiled around a pillar of clouds, chasing the flaming pearl. Color 1 = body, color 2 = gold clouds, pearl, belly, mane, fins, antlers, whiskers, claws and flames.",
-    colors: [{ label: "Body (picked color)", hex: "#b91c1c" }, { label: "Gold clouds and details", hex: "#f5b82e" }],
-    color: (p, g) => {
-      const skin = minOf(g, ["body", "head", "leg"]), gold = minOf(g, GOLD), white = minOf(g, WHITE);
-      if (white < Math.min(skin, gold) - 0.1) return 1;   // clouds, pearl and teeth are gold too (one fewer filament to swap)
-      if (gold < skin - 0.15) return 1;
-      return isBelly(p, g) ? 1 : 0;
-    },
-    detail: (p, d, g) => {
-      if (Math.abs(d) > 1.2) return d;
-      const skin = minOf(g, ["body", "head", "leg"]);
-      if (skin > Math.min(minOf(g, GOLD), minOf(g, WHITE)) - 0.2) return d;
-      const b = isBelly(p, g);
-      if (b) return d + 0.35 * Math.abs(Math.sin(b.s * Math.PI / 3)) - 0.15;    // belly plates
-      const [f1, f2] = cells(p, 1.7);
-      return d + 0.32 * clamp((f2 - f1) * 3, 0, 1) - 0.18;                       // scales
-    },
-  };
-}
+// 🐉 Cloud Dragon: see scripts/figures/cloud-dragon.mjs
 
 // =====================================================================================
 // 🦌 Deer: a standing stag with antlers on a little round base.
@@ -385,9 +195,9 @@ function deer() {
   };
 }
 
-if (process.env.PROBE) { const fig = dragon(); const b = fig.sculpt.bounds; console.log(b); let bad = 0, inside = 0; for (let i = 0; i < 200000; i++) { const p = [0, 1, 2].map((k) => b.min[k] + Math.random() * (b.max[k] - b.min[k])); const g = {}; let d; try { d = fig.sculpt.eval(p, g); d = fig.detail(p, d, g); fig.color(p, g); } catch (e) { console.log("error", p, e.message); process.exit(); } if (!Number.isFinite(d)) { bad++; if (bad < 3) console.log("bad", p, d); } if (d < 0) inside++; } console.log({ bad, inside }); process.exit(); }
+if (process.env.PROBE) { const fig = cloudDragon(); const b = fig.sculpt.bounds; console.log(b); let bad = 0, inside = 0; for (let i = 0; i < 200000; i++) { const p = [0, 1, 2].map((k) => b.min[k] + Math.random() * (b.max[k] - b.min[k])); const g = {}; let d; try { d = fig.sculpt.eval(p, g); d = fig.detail(p, d, g); fig.color(p, g); } catch (e) { console.log("error", p, e.message); process.exit(); } if (!Number.isFinite(d)) { bad++; if (bad < 3) console.log("bad", p, d); } if (d < 0) inside++; } console.log({ bad, inside }); process.exit(); }
 const ONLY = process.env.ONLY;
-for (const make of [dragon, deer]) {
+for (const make of [cloudDragon, deer]) {
   const fig = make();
   if (ONLY && ONLY !== fig.id) continue;
   save3mf(fig, carve(fig));
