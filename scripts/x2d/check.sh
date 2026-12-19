@@ -26,6 +26,15 @@ slice() { # file process colors outdir [extra...]
 }
 
 PF="$H/public/print-files"
+AU="$H/incoming/automaton"
+if [ -z "$ONLY" ] || [ "$ONLY" = automaton ]; then
+  # The Flapping Dragon kit: 3 plates. Bambu Studio arranges each plate itself (--arrange 1).
+  slice "$AU/automaton-wings.3mf" figure.json "#B91C1C;#F5B82E" "$T/out/automaton-wings" --arrange 1 --export-3mf automaton-wings-x2d.gcode.3mf
+  slice "$AU/automaton-body.3mf" figure.json "#B91C1C;#F5B82E" "$T/out/automaton-body" --arrange 1 --export-3mf automaton-body-x2d.gcode.3mf
+  slice "$AU/automaton-castle.3mf" standard.json "#9CA3AF;#D97706" "$T/out/automaton-castle" --arrange 1 --export-3mf automaton-castle-x2d.gcode.3mf
+  for p in wings body castle; do cp "$T/out/automaton-$p/automaton-$p-x2d.gcode.3mf" "$PF/" 2>/dev/null; done
+fi
+[ "$ONLY" = automaton ] && exit 0
 slice "$H/incoming/dragon3d.3mf" figure.json "#B91C1C;#F5B82E" "$T/out/dragon3d" --export-3mf dragon3d-x2d.gcode.3mf
 slice "$H/incoming/deer3d.3mf" figure.json "#8B5A2B;#F3E6C8;#1F1F1F" "$T/out/deer3d" --export-3mf deer3d-x2d.gcode.3mf
 cp "$T/out/dragon3d/dragon3d-x2d.gcode.3mf" "$T/out/deer3d/deer3d-x2d.gcode.3mf" "$PF/" 2>/dev/null

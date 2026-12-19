@@ -195,6 +195,7 @@ function ticketText(o, names) {
     names.printFile
       ? `  ${names.printFile.padEnd(28)} ${isSliced(s.printFile) ? "sliced print file, ready for the X2D" : "Bambu Studio project with the designer's print settings"}`
       : "  (no print file yet: slice the 3D model with the settings below)",
+    ...(names.extras || []).map((x) => `  ${x.name.padEnd(28)} ${x.about}`),
     names.card ? `  ${names.card.padEnd(28)} the designer's credit card: print it and include it with the toy` : null,
     `  ${names.json.padEnd(28)} the same details, for computers`,
     "",
@@ -223,6 +224,8 @@ function ticketText(o, names) {
     "  5. On the admin page, press \"Start printing\". When it's done, press \"Printed!\".",
     `  6. Compare the toy with ${names.picture}.`,
     names.card ? `  7. Print ${names.card} and put it in the bag with the toy.` : null,
+    names.extras?.length ? `  This toy has ${names.extras.length + 1} plates: print every file above the same way.` : null,
+    ...(s.assembly ? ["", "ASSEMBLY", ...s.assembly.map((a) => `  ${a}`)] : []),
   ];
   return lines.filter((l) => l != null).join("\n") + "\n";
 }
@@ -240,6 +243,7 @@ async function downloadPackage(o, button) {
       printFile: s.printFile ? printFileName(o) : null,
       json: `${o.code}-order.json`,
       card: s.source?.card ? `${o.code}-credit-card.pdf` : null,
+      extras: (s.extraFiles || []).map((x) => ({ ...x, name: `${o.code}-${x.url.split("/").pop()}` })),
     };
     const bytes = async (url) => {
       const r = await fetch(url);
@@ -254,6 +258,7 @@ async function downloadPackage(o, button) {
     ];
     if (s.printFile) files.push({ name: names.printFile, data: await bytes(s.printFile) });
     if (names.card) files.push({ name: names.card, data: await bytes(s.source.card) });
+    for (const x of names.extras) files.push({ name: x.name, data: await bytes(x.url) });
     const { spec, ...order } = o;
     files.push({ name: names.json, data: enc.encode(JSON.stringify({ order, printSpec: spec }, null, 2)) });
 
@@ -335,6 +340,9 @@ function ticket(o) {
     ["Print file", s?.printFile ? el("span", {}, el("a", { href: s.printFile, download: printFileName(o), textContent: printFileName(o) }),
                                     isSliced(s.printFile) ? " (sliced, ready to print)" : " (Bambu Studio project: open, slice, print)")
                                 : el("span", { className: "note", textContent: "not sliced yet: slice the 3D model with the settings below" })],
+    s?.extraFiles?.length ? ["More plates", el("span", {}, ...s.extraFiles.flatMap((x, i) => [i ? " · " : "",
+      el("a", { href: x.url, download: `${o.code}-${x.url.split("/").pop()}`, textContent: x.url.split("/").pop() }), ` (${x.about})`]))] : null,
+    s?.assembly ? ["Assembly", el("span", { className: "note", textContent: "a kit: the steps are in the print ticket (in the print package)" })] : null,
     s?.source ? ["Design", el("span", {}, licenseLine(s.source).replace(/, NON-COMMERCIAL.*$/, " "),
                    s.source.commercialUse === false ? el("span", { className: "warn", textContent: "non-commercial: no real money" }) : "")] : null,
     s?.source?.card ? ["Credit card", el("span", {}, el("a", { href: s.source.card, download: `${o.code}-credit-card.pdf`, textContent: "credit card (PDF)" }), " ",

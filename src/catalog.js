@@ -17,7 +17,36 @@
 // - printMinutes: the print time Bambu Studio shows after slicing (`npm run check-x2d` slices every toy)
 // - grams:        the filament weight Bambu Studio shows after slicing
 // - colors:       which colors this toy can be printed in (ids from COLORS below)
+// - extraFiles:   more print files for a toy that needs several plates: [{ file, about }]
+// - assembly:     steps for putting a kit together (shown on the print ticket)
 export const TOYS = [
+  // ---- A moving machine: crank it and the dragon flaps and roars (scripts/design-automaton.mjs) ----
+  // Mechanism designed and motion-checked in cadsmith (scripts/automaton/dragon_automaton.py).
+  { id: "automaton", name: "Flapping Dragon", emoji: "🐉", price: 1500,
+    about: "Turn the crank and the dragon flaps its wings and lifts its head to roar! A real moving machine on a castle, with 19 parts to put together.",
+    model: "/models/automaton.stl", file: "automaton-body-x2d.gcode.3mf", printMinutes: 719, grams: 186,
+    colors: ["red", "green", "blue", "purple", "black"],
+    source: { designer: "Han", license: "Han's own design", commercialUse: true },
+    extraFiles: [
+      { file: "automaton-wings-x2d.gcode.3mf", about: "plate 2: wings and head" },
+      { file: "automaton-castle-x2d.gcode.3mf", about: "plate 3: castle and mechanism (gray + orange or yellow)" },
+    ],
+    settings: { process: "0.16mm Standard @BBL X2D (castle plate: 0.20mm Standard)", filaments: "Body and wing plates: filament 1 = the picked color, filament 2 = Yellow (spikes, belly, horns, eyes, wing bones). Castle plate: filament 1 = Gray (castle), filament 2 = Orange or Yellow (mechanism).",
+      supports: "Body and head: tree (auto), on build plate only. Castle plate: none.", infill: "15% gyroid", walls: 3,
+      notes: "3 ready-made X2D projects (sliced and checked in Bambu Studio 2.09), about 12 h in all. Set filament 1 to the ordered color on the body and wing plates. Pins are 1.75 mm filament cut to length (about 20 pins); see ASSEMBLY." },
+    assembly: [
+      "You need: the 3 printed plates, PLA filament (1.75 mm) for pins, side cutters, a little glue. Cut pins to the lengths below; a dab of glue on one end keeps a pin from wandering.",
+      "1. Crankshaft: slide the shaft (flat side down) in through the HEAD-end wall. On the way thread on the small eccentric with the head rod's ring around it, then, past the middle wall, the big eccentric with the wing rod's ring. Flanges face the crank end. Push the shaft through the crank-end wall.",
+      "2. Press the hand crank onto the crank end, snug against the wall, and the collar onto the other end.",
+      "3. Turn the eccentrics on the shaft so that when the big one's bump points sideways, the small one's bump points straight up. A drop of glue holds them.",
+      "4. Pushers: drop the T-topped wing pusher into the middle slot and the fork-topped head pusher into the front slot. Reach in from the open side and pin each rod's top to its pusher (10 mm pins).",
+      "5. Bottom body: put the 6 foot pegs (9.5 mm) in the castle top, then set the bottom body on them with the pushers coming up inside.",
+      "6. Links: pin the two small wing links to the T-top (9 mm pins) and the head link into the fork (13 mm pin).",
+      "7. Head: glue the two head halves together with their 2 pins (11 mm). Slip the head's cheeks around the head link's top and pin it (13 mm).",
+      "8. Wings: lay each wing's tube in its shoulder groove with the lever pointing inward. Pin the lever's end to the wing link (8 mm). Lay a 30 mm hinge pin in the groove through the tube.",
+      "9. Top body: put the 3 body pins (11 mm) in, lower the top body on, and push the head's pivot pin (about 24 mm) through the neck.",
+      "10. Turn the crank slowly. The wings flap and the head lifts. If something rubs, check every pin sits flush.",
+    ] },
   // ---- Real 3D figures in several colors (scripts/design-figures.mjs) ----
   // The .3mf already has each color part on its own filament: 1 = the color the kid picks,
   // 2 (and 3) = the fixed detail colors below. The shop's model shows the details in their colors.
@@ -85,6 +114,8 @@ export function printSpec(toy, color) {
     toy: { id: toy.id, name: toy.name, emoji: toy.emoji },
     model: toy.model,
     printFile: toy.file ? `/print-files/${toy.file}` : null,
+    extraFiles: (toy.extraFiles || []).map((f) => ({ url: `/print-files/${f.file}`, about: f.about })),
+    assembly: toy.assembly || null,
     printMinutes: toy.printMinutes,
     grams: toy.grams,
     filament: { color: color.name, hex: color.hex, material: color.material, amsSlot: color.amsSlot },
