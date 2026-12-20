@@ -39,7 +39,7 @@ controls.autoRotateSpeed = 2.5;
 controls.addEventListener("start", () => (controls.autoRotate = false)); // stop spinning once they grab it
 
 const material = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.55, metalness: 0.05 });
-const colorMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.05 }); // multi-color toys
+const colorMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08 }); // multi-color toys
 let lastHex = "#9ca3af";
 let mesh = null;
 let current = null;

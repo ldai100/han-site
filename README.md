@@ -49,13 +49,13 @@ Each print ticket at `/admin` shows the order picture and all of that, plus a
 "Bambu Lab X2D 0.4 nozzle" profile (Bambu Studio must be installed: `brew install --cask bambu-studio`)
 and prints each one's time and grams; the shop's `printMinutes` and `grams` come from it.
 It also re-makes the ready-to-print projects for the multi-color figures
-(`public/print-files/dragon3d-x2d.gcode.3mf`, `deer3d-x2d.gcode.3mf`): 0.16 mm layers, tree supports,
+(`public/print-files/dragon3d-x2d.3mf`, `deer3d-x2d.gcode.3mf`): 0.16 mm layers, tree supports,
 prime tower, colors already on filaments 1/2 (and 3). Open one in Bambu Studio, map filament 1 to the
-ordered color, Print.
+ordered color, Print (the Cloud Dragon's sliced file is too big for the site, so its project is unsliced: click Slice first).
 
 **Multi-color figures**: the Real Deer (`npm run figures`, `scripts/design-figures.mjs`) is sculpted in 3D and
 split into color parts; the Cloud Dragon is AI-generated (`scripts/ai-figure/`, below). Their shop model is a colored STL: faces in the kid's picked color are stored as magenta and
-painted at view time; the detail colors are fixed.
+painted at view time (their green value can hold a baked soft shadow); the detail colors are fixed.
 
 The X2D can't clear its own bed, so the default is **one print job per night**.
 
@@ -86,7 +86,7 @@ src/
   admin.html           Grown-up desk (bundled into the Worker, never public)
 migrations/          D1 database schema
 scripts/design-figures.mjs  Sculpts the Real Deer (`npm run figures`)
-scripts/ai-figure/       Turns an AI-generated 3D model into a 2-color X2D print (the Cloud Dragon)
+scripts/ai-figure/       Carves an AI-generated base shape into the 2-color Cloud Dragon
 scripts/x2d/             Slices them with the X2D profile (`npm run check-x2d`)
 wrangler.jsonc       Cloudflare config: domain, database, settings
 ```
@@ -146,13 +146,15 @@ Edit `src/catalog.js`, then `npm run deploy`. Don't change a toy's `id` after pe
 - Model files in `public/models/` can be downloaded by anyone who visits the site.
 - **The shop has three toys**: the Flapping Dragon kit and the multi-color Cloud Dragon (a Chinese dragon display piece) and Real Deer figures. (Earlier toys, like the flexi animals and Benchy, were removed in December 2026; they're in git history.)
 - **Real Deer** is sculpted in `scripts/design-figures.mjs`. While designing, `CROP=x0,y0,z0,x1,y1,z1` also writes a close-up model (`models/<id>-crop.stl`) to render with `PREVIEW=crop MODEL=/models/<id>-crop.stl`. `npm run figures` writes its `.3mf` into `incoming/` and `public/print-files/` plus the colored shop model in `public/models/`.
-- **Cloud Dragon (shop id `dragon3d`)** is made with generative AI, run on free Hugging Face demo pages with a Hugging Face read token (saved in `~/.cache/huggingface/token`, never in this repo). Free accounts get only a few minutes of GPU a day. The steps, all in `scripts/ai-figure/` (Python: `uv venv` then `uv pip install gradio_client trimesh pillow numpy scipy networkx manifold3d open3d PyMaxflow`):
-  1. `kimg.py cloud-dragon-prompt.txt out/concept 11 black-forest-labs/FLUX.1-Krea-dev`: concept picture.
-  2. `hy21.py out/concept-11.png out/shape 512 tencent/Hunyuan3D-2.1 shape_generation`: the 3D shape (no colors).
-  3. `tr.py out/concept-11.png out/colors 1` (TRELLIS, textured but blurry) and `process.py out/colors.glb out/colors.npz 150 2`: a color map from its texture (red = the picked color, everything else gold).
-  4. `transfer.py` (just its first half: scale, clean, simplify the shape) then `transfer2.py`: line the two models up and copy the colors over; `thick.py`: how thick the model is everywhere; `gcut.py` with `PILLAR=x,y,r THICK=… HEADZ=115 THIN=3.6 HEADPAD=1.6 RED_ISLAND=1000`: clean color borders (graph cut that follows grooves; the pillar, thin bits and base forced gold, the face forced red).
-  5. `write3mf.py` → `incoming/dragon3d.3mf` (gold painted on the triangles, the way Bambu Studio paints), `decimate.py` + `writestl.py` → `public/models/dragon3d.stl`.
-  The AI-made model files aren't committed (`incoming/`, and `public/models/dragon3d.stl` is git-ignored): keep a copy, since they can't be re-made exactly.
+- **Cloud Dragon (shop id `dragon3d`)** starts from generative AI and is then carved by our own scripts. The AI runs on free Hugging Face demo pages with a Hugging Face read token (saved in `~/.cache/huggingface/token`, never in this repo); free accounts get only a few minutes of GPU a day. The steps, all in `scripts/ai-figure/` (Python: `uv venv` then `uv pip install gradio_client trimesh pillow numpy scipy networkx manifold3d open3d PyMaxflow`; run them in one work folder, they pass files to each other):
+  1. `kimg.py cloud-dragon-prompt.txt concept 3 black-forest-labs/FLUX.1-Krea-dev`: the concept picture. Big head, thick body, big claws: small features come out mushy in 3D.
+  2. `hy21.py concept-3.png shape 512 tencent/Hunyuan3D-2.1 shape_generation`: the base shape. It has the right anatomy but a smooth body and blank eyes.
+  3. `a_clean.py shape-0.glb base0.npz`: stand it up, cut off the floor slab the AI adds, scale to 150 mm. `a2_eyes.py`: sculpt eyeballs with drilled pupils into the sockets (positions are in the file).
+  4. `b_medial.py` (how thick the model is everywhere, and its inner skeleton) and `c_spine.py` (the body's center curve, traced from a rough side-view path in the file; check `spine.png`).
+  5. `PEARL=x,y,z,r d_scales.py`: carve overlapping carp scales that follow the spine and grow with the body's thickness, plus pebbled skin on the legs and tail.
+  6. `PEARL=x,y,z,r LAM=2 e_colors.py`: the two colors, from geometry: gold for the base, pearl, eyes, antlers, whiskers, tail flames and talon tips; a graph cut puts each border in the nearest crease.
+  7. `write3mf.py final.npz incoming/dragon3d.3mf "Cloud Dragon"` (gold painted on the triangles, the way Bambu Studio paints), then `decimate.py final.npz prev.npz 230000` and `writestl.py prev.npz public/models/dragon3d.stl F5B82E` (the shop model, with soft shadows baked in so the carving shows).
+  The AI-made model files aren't committed (`incoming/`, and `public/models/dragon3d.stl` is git-ignored): keep the copies in `incoming/ai-dragon/`, since they can't be re-made exactly.
 - **Flapping Dragon** is a crank-powered automaton kit (19 printed parts, filament pins). Its mechanism is designed and motion-checked with [cadsmith](https://github.com/JonFermin/cadsmith) (MIT), a build123d CAD skill for Claude Code, kept outside this repo in `../tools/cadsmith`: copy `scripts/automaton/dragon_automaton.py` to its `output/` folder and run `uv run mech run output/dragon_automaton.py -p frames=361`, then copy `output/dragon_automaton.mech/` to `incoming/automaton/mech/`. `npm run automaton` sculpts the body, head and wings around that mechanism (cutting away everywhere a moving part passes, then re-checking a whole turn for collisions), and writes the shop model and the three print plates into `incoming/automaton/`. The assembly steps are in `src/catalog.js` and on the print ticket.
 - `npm run check-x2d` slices all of them for the X2D and makes the ready-to-print projects in `public/print-files/` (`ONLY=automaton` for just the kit). Run the design scripts and then this before deploying from a fresh checkout, because `incoming/` and `public/print-files/` aren't committed.
 - **Card pictures**: `npm run pictures` makes a small picture for every toy's card, and big per-color pictures for toys with `pictures: true`.

@@ -28,13 +28,18 @@ export function prepareGeometry(source) {
 }
 
 export function addLights(scene) {
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 2.2));
-  const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-  sun.position.set(60, 120, 80);
+  // A clear main light from the upper front, a soft sky, and a rim light from behind: carved detail
+  // (scales, fur) shows as light and shadow instead of washing out.
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7280, 1.15));
+  const sun = new THREE.DirectionalLight(0xfff4e0, 3.0);
+  sun.position.set(70, 130, 90);
   scene.add(sun);
-  const fill = new THREE.DirectionalLight(0xffffff, 0.8);
-  fill.position.set(-80, 40, -60);
+  const fill = new THREE.DirectionalLight(0xdbe7ff, 0.7);
+  fill.position.set(-90, 30, 40);
   scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xffffff, 1.3);
+  rim.position.set(-40, 90, -110);
+  scene.add(rim);
 }
 
 // Put the camera at a high 3/4 view (most toys are flat, so look down on them), far enough back that the whole toy fits with some margin.
@@ -57,25 +62,38 @@ export function sizeText(geo) {
   return `About ${cm(s.x)} × ${cm(s.z)} cm, ${cm(s.y)} cm thick`;
 }
 
-// Multi-color models (made by scripts/design-figures.mjs) are STLs with face colors. Faces in the
-// toy's main color come in as magenta; paint them the color the kid picked. Returns false for
-// ordinary one-color models.
+// Multi-color models are STLs with face colors. Faces in the toy's main color come in as magenta
+// (red and blue full); paint them the color the kid picked. Their green value, if any, is a baked
+// soft shadow (0 = none): it darkens the picked color in creases, so carved detail shows.
+// Returns false for ordinary one-color models.
+const toSrgb = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
 export function paint(geo, hex) {
   const c = geo.attributes.color;
   if (!c) return false;
   if (!geo.userData.main) {
-    const main = [];
-    for (let i = 0; i < c.count; i++) if (c.getX(i) > 0.99 && c.getY(i) < 0.01 && c.getZ(i) > 0.99) main.push(i);
+    const main = [], shade = [];
+    for (let i = 0; i < c.count; i++) if (c.getX(i) > 0.99 && c.getZ(i) > 0.99 && c.getY(i) < 0.25) {
+      main.push(i);
+      shade.push(1 - toSrgb(c.getY(i)) * (31 / 15));
+    }
     geo.userData.main = main;
+    geo.userData.shade = shade;
   }
   const col = new THREE.Color(hex);
-  for (const i of geo.userData.main) c.setXYZ(i, col.r, col.g, col.b);
+  const sr = toSrgb(col.r), sg = toSrgb(col.g), sb = toSrgb(col.b);
+  const { main, shade } = geo.userData;
+  for (let k = 0; k < main.length; k++) {
+    const s = shade[k];
+    if (s > 0.999) c.setXYZ(main[k], col.r, col.g, col.b);
+    else c.setXYZ(main[k], toLinear(sr * s), toLinear(sg * s), toLinear(sb * s));
+  }
   c.needsUpdate = true;
   return true;
 }
 
 export function makeMaterial(geo, hex) {
-  if (paint(geo, hex)) return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.05 });
+  if (paint(geo, hex)) return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08 });
   return new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.05 });
 }
 
