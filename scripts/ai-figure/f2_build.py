@@ -1,7 +1,7 @@
 # Step F2: add the designed parts. fix1.npz -> final2.npz
 #  - a round plinth with a carved key-fret band replaces the cloud mound
 #  - a fourth toe on each front foot (the back feet already have four)
-#  - a straight tongue
+#  - a straight, forked dragon tongue
 import os, numpy as np, manifold3d as M, open3d as o3d
 d = np.load("fix1.npz"); V, F, L = d["V"], d["F"], d["L"]
 ZC = float(os.environ.get("ZC", 17.6)); CX, CY = -5.0, -1.0
@@ -60,20 +60,31 @@ TOES = [[((-16.3, 21.0, 20.3), 2.6), ((-15.2, 27.0, 20.15), 2.45), ((-14.2, 31.2
         [((-16.0, -23.5, 20.3), 2.6), ((-15.3, -29.2, 20.15), 2.45), ((-14.5, -33.4, 19.75), 2.3), ((-14.0, -36.1, 18.9), 1.6), ((-13.8, -37.6, 17.8), 0.6)]]
 toes = M.Manifold.batch_boolean([chain(t) for t in TOES], M.OpType.Add).trim_by_plane((0, 0, 1), ZC - 0.3)
 
-# --- tongue: straight, flat, pointed, with a centre groove
-T0 = np.array([-39.0, -2.3, 98.45]); T1 = np.array([float(os.environ.get("TIPX", -59.0)), -2.3, 0.0]); SL = float(os.environ.get("TSL", 0.12))
-T1[2] = 97.3 + SL * (T1[0] + 48.5); T0[2] = 97.3 + SL * (T0[0] + 48.5)
-ax = (T1 - T0); LEN = np.linalg.norm(ax); ax /= LEN; side = np.array([0, 1.0, 0]); up = np.cross(side, ax); up *= np.sign(up[2])
-NS, NM = 70, 48; rings = []
-for i in range(NS + 1):
-    s = i / NS
-    tp = np.clip((s - 0.55) / 0.45, 0, 1); k = np.sqrt(np.clip(1 - tp ** 2.0, 0, 1))
-    a = 3.2 * k ** 0.85 + 0.05; b = 0.40 * k ** 0.5 + 0.70 * k + 0.05           # wide and flat, rounding to a point
-    u = (np.arange(NM) + 0.5) / NM * 2 * np.pi; cu, su = np.cos(u), np.sin(u)
-    w = a * cu; h = b * su
-    h = h - np.where(su > 0, 0.50 * k * np.exp(-(w / (0.30 * a + 1e-6)) ** 2), 0)  # groove along the top
+# --- tongue: a dragon's tongue. long, slim and straight, splitting into a two-pronged fork that lifts a little at the tips
+T0 = np.array([-39.0, -2.3, 0.0]); TIPX = float(os.environ.get("TIPX", -65.0)); SL = float(os.environ.get("TSL", 0.12))
+FKX = float(os.environ.get("FKX", -58.5))                                   # where the fork starts
+zat = lambda x: 97.3 + SL * (x + 48.5)
+T0[2] = zat(T0[0]); TF = np.array([FKX, -2.3, zat(FKX)])
+ax = (TF - T0); LEN = np.linalg.norm(ax); ax /= LEN; side = np.array([0, 1.0, 0]); up = np.cross(side, ax); up *= np.sign(up[2])
+NM = 40; u = (np.arange(NM) + 0.5) / NM * 2 * np.pi; cu, su = np.cos(u), np.sin(u)
+AW, BT = float(os.environ.get("TW", 1.7)), float(os.environ.get("TT", 0.8)) # half-width and half-thickness at the fork
+rings = []
+for i in range(41):
+    s = i / 40
+    a = AW + 1.0 * (1 - s); b = BT + 0.45 * (1 - s)
+    w = a * cu; h = b * su - np.where(su > 0, 0.30 * np.exp(-(w / (0.30 * a)) ** 2), 0)   # shallow groove along the top
     rings.append(T0 + ax * (s * LEN) + w[:, None] * side + h[:, None] * up)
-tongue = loft(np.array(rings), True, True); print("tongue", tongue.status(), round(tongue.volume(), 1))
+tongue = loft(np.array(rings), True, True)
+PL = (FKX - TIPX) / abs(ax[0]) + 1.0
+for sg in (1, -1):
+    rings = []
+    for i in range(31):
+        t = i / 30
+        cen = TF + ax * (t * PL - 1.0) + side * sg * (AW / 2 + float(os.environ.get("SPLAY", 1.9)) * t ** 1.4) + up * (1.3 * t ** 2)
+        a = (AW / 2 - 0.17) * (1 - t) ** 0.75 + 0.22; b = (BT - 0.24) * (1 - t) ** 0.6 + 0.22
+        rings.append(cen + (a * cu)[:, None] * side + (b * su)[:, None] * up)
+    tongue = tongue + loft(np.array(rings), True, True)
+print("tongue", tongue.status(), round(tongue.volume(), 1))
 
 out = mf + plinth + toes + tongue
 parts = out.decompose(); parts.sort(key=lambda p: -p.volume()); print("pieces", [round(p.volume(), 2) for p in parts[:5]]); out = parts[0]
