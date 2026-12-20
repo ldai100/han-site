@@ -37,10 +37,4 @@ fi
 [ "$ONLY" = automaton ] && exit 0
 slice "$H/incoming/dragon3d.3mf" figure.json "#B91C1C;#F5B82E" "$T/out/dragon3d" --export-3mf dragon3d-x2d.gcode.3mf
 slice "$H/incoming/deer3d.3mf" figure.json "#8B5A2B;#F3E6C8;#1F1F1F" "$T/out/deer3d" --export-3mf deer3d-x2d.gcode.3mf
-cp "$T/out/deer3d/deer3d-x2d.gcode.3mf" "$PF/" 2>/dev/null
-# The Cloud Dragon's sliced file is over the site's 25 MB file limit, so it ships as an unsliced
-# X2D project with the same settings (the parent clicks Slice). Same command without --slice.
-o="$T/out/dragon3d-project"; rm -rf "$o"; mkdir -p "$o"
-"$B" --load-settings "$T/machine.json;$T/figure.json" --load-filaments "$T/pla.json;$T/pla.json" --filament-colour "#B91C1C;#F5B82E" \
-  --flush-volumes-matrix "$(python3 -I "$H/scripts/x2d/flush_matrix.py" 2)" --wipe-tower-x 30 --wipe-tower-y 205 \
-  --outputdir "$o" --export-3mf dragon3d-x2d.3mf "$H/incoming/dragon3d.3mf" > "$o/log.txt" 2>&1 && cp "$o/dragon3d-x2d.3mf" "$PF/"
+for f in dragon3d deer3d; do cp "$T/out/$f/$f-x2d.gcode.3mf" "$PF/" 2>/dev/null; done

@@ -50,11 +50,11 @@ Each print ticket at `/admin` shows the order picture and all of that, plus a
 and prints each one's time and grams; the shop's `printMinutes` and `grams` come from it.
 It also re-makes the ready-to-print projects for the multi-color figures
 (`public/print-files/dragon3d-x2d.gcode.3mf`, `deer3d-x2d.gcode.3mf`): 0.16 mm layers, tree supports,
-prime tower, colors already on filaments 1/2 (and 3). Open one in Bambu Studio, set filament 1 to the
-ordered color, Slice, Print.
+prime tower, colors already on filaments 1/2 (and 3). Open one in Bambu Studio, map filament 1 to the
+ordered color, Print.
 
-**Multi-color figures** (`npm run figures`, `scripts/design-figures.mjs`) are sculpted in 3D and split into
-color parts. Their shop model is a colored STL: faces in the kid's picked color are stored as magenta and
+**Multi-color figures**: the Real Deer (`npm run figures`, `scripts/design-figures.mjs`) is sculpted in 3D and
+split into color parts; the Cloud Dragon is AI-generated (`scripts/ai-figure/`, below). Their shop model is a colored STL: faces in the kid's picked color are stored as magenta and
 painted at view time; the detail colors are fixed.
 
 The X2D can't clear its own bed, so the default is **one print job per night**.
@@ -85,7 +85,8 @@ src/
   catalog.js           ✏️ The shop menu: toys, prices, print files, filament colors and stock
   admin.html           Grown-up desk (bundled into the Worker, never public)
 migrations/          D1 database schema
-scripts/design-figures.mjs  Sculpts the multi-color figures (`npm run figures`)
+scripts/design-figures.mjs  Sculpts the Real Deer (`npm run figures`)
+scripts/ai-figure/       Turns an AI-generated 3D model into a 2-color X2D print (the Cloud Dragon)
 scripts/x2d/             Slices them with the X2D profile (`npm run check-x2d`)
 wrangler.jsonc       Cloudflare config: domain, database, settings
 ```
@@ -144,7 +145,14 @@ Edit `src/catalog.js`, then `npm run deploy`. Don't change a toy's `id` after pe
 - **Where models come from**: Han can design them (e.g. in Tinkercad, free) or download them. Many downloaded models (e.g. from MakerWorld or Printables) don't allow selling prints. Check the license says commercial use is OK before charging for one.
 - Model files in `public/models/` can be downloaded by anyone who visits the site.
 - **The shop has three toys**: the Flapping Dragon kit and the multi-color Cloud Dragon (a Chinese dragon display piece) and Real Deer figures. (Earlier toys, like the flexi animals and Benchy, were removed in December 2026; they're in git history.)
-- **Cloud Dragon (shop id `dragon3d`) and Real Deer** are sculpted in `scripts/figures/cloud-dragon.mjs` and `scripts/design-figures.mjs`. While designing, `CROP=x0,y0,z0,x1,y1,z1` also writes a close-up model (`models/<id>-crop.stl`) to render with `PREVIEW=crop MODEL=/models/<id>-crop.stl`. `npm run figures` writes their `.3mf` into `incoming/` and `public/print-files/` plus the colored shop models in `public/models/`.
+- **Real Deer** is sculpted in `scripts/design-figures.mjs`. While designing, `CROP=x0,y0,z0,x1,y1,z1` also writes a close-up model (`models/<id>-crop.stl`) to render with `PREVIEW=crop MODEL=/models/<id>-crop.stl`. `npm run figures` writes its `.3mf` into `incoming/` and `public/print-files/` plus the colored shop model in `public/models/`.
+- **Cloud Dragon (shop id `dragon3d`)** is made with generative AI, run on free Hugging Face demo pages with a Hugging Face read token (saved in `~/.cache/huggingface/token`, never in this repo). Free accounts get only a few minutes of GPU a day. The steps, all in `scripts/ai-figure/` (Python: `uv venv` then `uv pip install gradio_client trimesh pillow numpy scipy networkx manifold3d open3d PyMaxflow`):
+  1. `kimg.py cloud-dragon-prompt.txt out/concept 11 black-forest-labs/FLUX.1-Krea-dev`: concept picture.
+  2. `hy21.py out/concept-11.png out/shape 512 tencent/Hunyuan3D-2.1 shape_generation`: the 3D shape (no colors).
+  3. `tr.py out/concept-11.png out/colors 1` (TRELLIS, textured but blurry) and `process.py out/colors.glb out/colors.npz 150 2`: a color map from its texture (red = the picked color, everything else gold).
+  4. `transfer.py` (just its first half: scale, clean, simplify the shape) then `transfer2.py`: line the two models up and copy the colors over; `thick.py`: how thick the model is everywhere; `gcut.py` with `PILLAR=x,y,r THICK=… HEADZ=115 THIN=3.6 HEADPAD=1.6 RED_ISLAND=1000`: clean color borders (graph cut that follows grooves; the pillar, thin bits and base forced gold, the face forced red).
+  5. `write3mf.py` → `incoming/dragon3d.3mf` (gold painted on the triangles, the way Bambu Studio paints), `decimate.py` + `writestl.py` → `public/models/dragon3d.stl`.
+  The AI-made model files aren't committed (`incoming/`, and `public/models/dragon3d.stl` is git-ignored): keep a copy, since they can't be re-made exactly.
 - **Flapping Dragon** is a crank-powered automaton kit (19 printed parts, filament pins). Its mechanism is designed and motion-checked with [cadsmith](https://github.com/JonFermin/cadsmith) (MIT), a build123d CAD skill for Claude Code, kept outside this repo in `../tools/cadsmith`: copy `scripts/automaton/dragon_automaton.py` to its `output/` folder and run `uv run mech run output/dragon_automaton.py -p frames=361`, then copy `output/dragon_automaton.mech/` to `incoming/automaton/mech/`. `npm run automaton` sculpts the body, head and wings around that mechanism (cutting away everywhere a moving part passes, then re-checking a whole turn for collisions), and writes the shop model and the three print plates into `incoming/automaton/`. The assembly steps are in `src/catalog.js` and on the print ticket.
 - `npm run check-x2d` slices all of them for the X2D and makes the ready-to-print projects in `public/print-files/` (`ONLY=automaton` for just the kit). Run the design scripts and then this before deploying from a fresh checkout, because `incoming/` and `public/print-files/` aren't committed.
 - **Card pictures**: `npm run pictures` makes a small picture for every toy's card, and big per-color pictures for toys with `pictures: true`.

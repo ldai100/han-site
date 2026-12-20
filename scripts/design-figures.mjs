@@ -1,4 +1,4 @@
-// Sculpts Han's multi-color 3D figures (a dragon and a deer) and saves each one as a
+// Sculpts Han's multi-color Real Deer figure and saves it as a
 // Bambu Studio .3mf with its color parts already assigned to filaments, plus a colored STL
 // for the shop's 3D preview.
 //
@@ -11,7 +11,6 @@
 // All sizes are millimeters; z = 0 is the print bed, figures face +x.
 import { writeFileSync, mkdirSync } from "node:fs";
 import Module from "manifold-3d";
-import { cloudDragon } from "./figures/cloud-dragon.mjs";
 import { sub, dot, len, mix, clamp, mirrorY, smin, roundCone, ellipsoid, triangle, unit, Sculpture, hash, cells, noise, crcTable, crc32, zip, xml } from "./lib/sculpt.mjs";
 
 const wasm = await Module();
@@ -126,7 +125,7 @@ function writeColoredStl(parts, shift, name) {
   writeFileSync(new URL(name, MODELS), buf);
 }
 
-// 🐉 Cloud Dragon: see scripts/figures/cloud-dragon.mjs
+// (The Cloud Dragon is AI-generated now: see scripts/ai-figure/.)
 
 // =====================================================================================
 // 🦌 Deer: a standing stag with antlers on a little round base.
@@ -195,9 +194,8 @@ function deer() {
   };
 }
 
-if (process.env.PROBE) { const fig = cloudDragon(); const b = fig.sculpt.bounds; console.log(b); let bad = 0, inside = 0; for (let i = 0; i < 200000; i++) { const p = [0, 1, 2].map((k) => b.min[k] + Math.random() * (b.max[k] - b.min[k])); const g = {}; let d; try { d = fig.sculpt.eval(p, g); d = fig.detail(p, d, g); fig.color(p, g); } catch (e) { console.log("error", p, e.message); process.exit(); } if (!Number.isFinite(d)) { bad++; if (bad < 3) console.log("bad", p, d); } if (d < 0) inside++; } console.log({ bad, inside }); process.exit(); }
 const ONLY = process.env.ONLY;
-for (const make of [cloudDragon, deer]) {
+for (const make of [deer]) {
   const fig = make();
   if (ONLY && ONLY !== fig.id) continue;
   save3mf(fig, carve(fig));

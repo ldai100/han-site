@@ -12,3 +12,5 @@ incoming/
 public/print-files/*
 !public/print-files/README.md
 public/toy-pictures/
+# AI-generated model (deployed for the shop preview, but not kept in git)
+public/models/dragon3d.stl

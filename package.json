@@ -7,7 +7,7 @@
     "vendor": "mkdir -p public/vendor && cp node_modules/three/build/three.module.min.js node_modules/three/examples/jsm/loaders/STLLoader.js node_modules/three/examples/jsm/controls/OrbitControls.js node_modules/three/LICENSE public/vendor/",
     "pictures": "node --experimental-websocket scripts/render-pictures.mjs",
     "check-x2d": "bash scripts/x2d/check.sh",
-    "figures": "node scripts/design-figures.mjs && cp incoming/dragon3d.3mf incoming/deer3d.3mf public/print-files/",
+    "figures": "node scripts/design-figures.mjs && cp incoming/deer3d.3mf public/print-files/",
     "automaton": "node scripts/design-automaton.mjs"
   },
   "devDependencies": {
