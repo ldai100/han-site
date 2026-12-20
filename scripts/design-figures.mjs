@@ -125,7 +125,7 @@ function writeColoredStl(parts, shift, name) {
   writeFileSync(new URL(name, MODELS), buf);
 }
 
-// (The Cloud Dragon is AI-generated now: see scripts/ai-figure/.)
+// (The Pearl Dragon is AI-generated now: see scripts/ai-figure/.)
 
 // =====================================================================================
 // 🦌 Deer: a standing stag with antlers on a little round base.

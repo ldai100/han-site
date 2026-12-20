@@ -38,9 +38,16 @@ fi
 slice "$H/incoming/dragon3d.3mf" figure.json "#B91C1C;#F5B82E" "$T/out/dragon3d" --export-3mf dragon3d-x2d.gcode.3mf
 slice "$H/incoming/deer3d.3mf" figure.json "#8B5A2B;#F3E6C8;#1F1F1F" "$T/out/deer3d" --export-3mf deer3d-x2d.gcode.3mf
 cp "$T/out/deer3d/deer3d-x2d.gcode.3mf" "$PF/" 2>/dev/null
-# The Cloud Dragon's sliced file is over the site's 25 MB file limit (all those scales), so it ships
-# as an unsliced X2D project with the same settings (the parent clicks Slice). Same command without --slice.
-o="$T/out/dragon3d-project"; rm -rf "$o"; mkdir -p "$o"; rm -f "$PF/dragon3d-x2d.gcode.3mf"
-"$B" --load-settings "$T/machine.json;$T/figure.json" --load-filaments "$T/pla.json;$T/pla.json" --filament-colour "#B91C1C;#F5B82E" \
-  --flush-volumes-matrix "$(python3 -I "$H/scripts/x2d/flush_matrix.py" 2)" --wipe-tower-x 30 --wipe-tower-y 205 \
-  --outputdir "$o" --export-3mf dragon3d-x2d.3mf "$H/incoming/dragon3d.3mf" > "$o/log.txt" 2>&1 && cp "$o/dragon3d-x2d.3mf" "$PF/"
+# The dragon ships sliced when the file fits under the site's 25 MiB per-file limit. If a remake pushes it over,
+# an unsliced X2D project with the same settings is made instead (same command without --slice): then set
+# file: "dragon3d-x2d.3mf" in src/catalog.js and tell the parent to click Slice.
+g="$T/out/dragon3d/dragon3d-x2d.gcode.3mf"
+if [ -f "$g" ] && [ "$(stat -f %z "$g" 2>/dev/null || stat -c %s "$g")" -lt 25500000 ]; then
+  cp "$g" "$PF/"; rm -f "$PF/dragon3d-x2d.3mf"
+else
+  echo "dragon3d: sliced file is missing or over 25 MiB: making an unsliced project (update file: in src/catalog.js)"
+  o="$T/out/dragon3d-project"; rm -rf "$o"; mkdir -p "$o"; rm -f "$PF/dragon3d-x2d.gcode.3mf"
+  "$B" --load-settings "$T/machine.json;$T/figure.json" --load-filaments "$T/pla.json;$T/pla.json" --filament-colour "#B91C1C;#F5B82E" \
+    --flush-volumes-matrix "$(python3 -I "$H/scripts/x2d/flush_matrix.py" 2)" --wipe-tower-x 30 --wipe-tower-y 205 \
+    --outputdir "$o" --export-3mf dragon3d-x2d.3mf "$H/incoming/dragon3d.3mf" > "$o/log.txt" 2>&1 && cp "$o/dragon3d-x2d.3mf" "$PF/"
+fi
