@@ -24,7 +24,7 @@ export const TOYS = [
   // Mechanism designed and motion-checked in cadsmith (scripts/automaton/dragon_automaton.py).
   { id: "automaton", name: "Flapping Dragon", emoji: "🐉", price: 1500,
     about: "Turn the crank and the dragon flaps its wings and lifts its head to roar! A real moving machine on a castle, with 19 parts to put together.",
-    model: "/models/automaton.stl", file: "automaton-body-x2d.gcode.3mf", printMinutes: 719, grams: 186,
+    model: "/models/automaton.stl", file: "automaton-body-x2d.gcode.3mf", printMinutes: 705, grams: 186,
     colors: ["red", "green", "blue", "purple", "black"],
     source: { designer: "Han", license: "Han's own design", commercialUse: true },
     extraFiles: [
@@ -52,20 +52,20 @@ export const TOYS = [
   // 2 (and 3) = the fixed detail colors below. The shop's model shows the details in their colors.
   { id: "dragon3d", name: "Pearl Dragon", emoji: "🐲", price: 800,
     about: "A Chinese dragon statue for your shelf! It rears up in an S-curve on a round golden stand with a carved key pattern, guarding its pearl. Hundreds of carved overlapping scales, four pebbled legs with four golden-clawed toes each, belly plates, a roaring head with golden antlers and a forked tongue flicking out, and a tail that ends in golden flames.",
-    model: "/models/dragon3d.stl", file: "dragon3d-x2d.gcode.3mf", view: [-0.75, 0.25, 1], printMinutes: 774, grams: 159,
+    model: "/models/dragon3d.stl", file: "dragon3d-x2d.gcode.3mf", view: [-0.75, 0.25, 1], printMinutes: 743, grams: 159,
     colors: ["red", "green", "blue", "purple", "black"],
     source: { designer: "Han, with AI tools", license: "Made for Han: concept picture by FLUX.1 Krea [dev] (outputs allowed for any use), base shape by Tencent Hunyuan3D 2.1 (Tencent Hunyuan 3D 2.1 Community License), then fixed and finished by our own scripts (scripts/ai-figure): scales, leg skin, eyes, tongue, toes, stand and colors. Files stay private: not shared.", commercialUse: false },
     settings: { process: "0.16mm Standard @BBL X2D", filaments: "Filament 1 (main nozzle) = the picked color (the dragon). Filament 2 (second nozzle) = Yellow or gold (stand, pearl, antlers, tongue, tail flames, eyes, claws).",
       supports: "On: tree (auto), on build plate only. The head, antlers, tongue and tail flames need them.", infill: "15%", walls: 2,
-      notes: "Ready-made X2D project (sliced and checked in Bambu Studio 2.09: 0.16mm Standard, tree supports, prime tower). Open it in Bambu Studio, set filament 1 to the ordered color, Slice, Print. 130 × 92 × 150 mm, about 13 h: start it in the evening. The antlers, tongue and flame tips are thin: peel supports off them slowly." } },
+      notes: "Ready-made X2D project (sliced and checked in Bambu Studio 2.09: 0.16mm Standard, tree supports, prime tower). Open it in Bambu Studio, set filament 1 to the ordered color, Slice, Print. 130 × 92 × 150 mm, about 12.5 h: start it in the evening. The antlers, tongue and flame tips are thin: peel supports off them slowly." } },
   { id: "deer3d", name: "Real Deer", emoji: "🦌", price: 800,
     about: "A real 3D stag with big antlers, standing on a little base. Brown coat, cream belly and antlers, black nose and hooves.",
-    model: "/models/deer3d.stl", file: "deer3d-x2d.gcode.3mf", view: [0.75, 0.3, 1], printMinutes: 467, grams: 100,
+    model: "/models/deer3d.stl", file: "deer3d-x2d.gcode.3mf", view: [0.75, 0.3, 1], printMinutes: 433, grams: 100,
     colors: ["brown"],
     source: { designer: "Han", license: "Han's own design", commercialUse: true },
     settings: { process: "0.16mm Standard @BBL X2D", filaments: "Filament 1 (main nozzle) = Brown (coat). Filament 2 = White or cream (belly, throat, muzzle, tail, antlers) and filament 3 = Black (eyes, nose, hooves, base): both on the second nozzle, swapped by the AMS.",
       supports: "On: tree (auto), on build plate only. The belly, head, chin and antlers need them.", infill: "15% gyroid", walls: 3,
-      notes: "Ready-made X2D project (sliced and checked in Bambu Studio 2.09: 0.16mm Standard, tree supports, prime tower). Open it in Bambu Studio, Slice, Print. 106 × 44 × 152 mm, about 7.8 h; cream and black share the second nozzle, so the AMS swaps them about 250 times (a bit of purge waste). Antler tips are thin: peel supports off gently." } },
+      notes: "Ready-made X2D project (sliced and checked in Bambu Studio 2.09: 0.16mm Standard, tree supports, prime tower). Open it in Bambu Studio, Slice, Print. 106 × 44 × 152 mm, about 7.2 h; cream and black share the second nozzle, so the AMS swaps them about 250 times (a bit of purge waste). Antler tips are thin: peel supports off gently." } },
 ];
 
 // Slicer settings used for every toy unless the toy's own `settings` change them.

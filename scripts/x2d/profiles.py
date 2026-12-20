@@ -18,11 +18,18 @@ for kind in ("machine", "process", "filament"):
                 if "name" in d:
                     index[(kind, d["name"])] = d
 
-def flat(kind, name):  # follow the "inherits" chain
+def flat(kind, name):  # follow the "inherits" chain, then pull in the "include" templates
     d = index[(kind, name)]
     merged = dict(flat(kind, d["inherits"])) if d.get("inherits") else {}
+    # The X2D keeps its start / end / layer-change / filament-change G-code in separate template files listed
+    # under "include". Skipping them leaves the generic base G-code in the sliced file, which is not what the
+    # printer needs (no nozzle selection or filament loading at the start).
+    for inc in d.get("include", []):
+        t = flat(kind, inc)
+        merged.update({k: v for k, v in t.items() if k not in ("name", "type", "instantiation", "setting_id", "from")})
     merged.update(d)
     merged.pop("inherits", None)
+    merged.pop("include", None)
     return merged
 
 machine = flat("machine", "Bambu Lab X2D 0.4 nozzle")
