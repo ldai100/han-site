@@ -76,7 +76,7 @@ export const TOYS = [
   // ---- A Bambu Studio project of our own, painted in 4 filaments (scripts/project-toy/painted3mf.py makes its shop model) ----
   { id: "tidekeeper", name: "Tidekeeper Dragon", emoji: "🌊", price: 2000,
     about: "A big Chinese dragon curled in a ring, guarding a flaming pearl on a pile of clouds. Rows of carved scales, a row of fins all the way down its back, tall antlers, long curling whiskers and a wild mane. Four colors, and you pick every one!",
-    model: "/models/tidekeeper.stl", file: "tidekeeper-x2d.gcode.3mf", project: "tidekeeper-x2d.3mf", view: [0.1, 0.75, 1], printMinutes: 2940, grams: 725,
+    model: "/models/tidekeeper.stl", file: "tidekeeper-x2d.gcode.3mf", project: "tidekeeper-x2d.3mf", view: [0.1, 0.75, 1], printMinutes: 2595, grams: 592,
     parts: [
       { id: "scales", name: "Scales and body", color: "jade" },
       { id: "trim", name: "Antlers, whiskers and cloud swirls", color: "gold" },
@@ -85,7 +85,7 @@ export const TOYS = [
     ],
     source: { designer: "Han's family", license: "Our own design", commercialUse: true },
     settings: { process: "0.20mm High Quality @BBL X2D", layerHeight: "0.20 mm", supports: "On: tree (auto). Remove them carefully around the whiskers and jaws.", infill: "12% lightning", walls: 2,
-      notes: "Ready-made X2D print file, sliced from our own Bambu Studio project exactly as saved (checked in Bambu Studio 2.09). 188 × 200 × 107 mm. It is a very long print: about 49 hours and about 725 g of filament, of which only about 240 g ends up in the dragon. All 4 filaments are on one nozzle and almost every layer uses all 4, so the AMS swaps filament about 1,240 times. The purge amounts were worked out for jade, gold, ivory and red: if an order puts a light color where a dark one was, open the project file instead and slice again so Bambu Studio works out new purge amounts." } },
+      notes: "Ready-made X2D print file, sliced from our own Bambu Studio project exactly as saved (checked in Bambu Studio 2.09). 188 × 200 × 107 mm. It is a very long print: about 43 hours and about 592 g of filament, of which about 240 g ends up in the dragon. Filament 3 (ivory in the design) is on the second nozzle, fed from the external spool; filaments 1, 2 and 4 are on the first nozzle from the AMS, and almost every layer uses all of them, so the AMS swaps filament about 870 times. The purge amounts were worked out for jade, gold, ivory and red: if an order puts a light color where a dark one was, open the project file instead and slice again so Bambu Studio works out new purge amounts." } },
   { id: "deer3d", name: "Real Deer", emoji: "🦌", price: 800,
     about: "A real 3D stag with big antlers, standing on a little base. Brown coat, cream belly and antlers, black nose and hooves.",
     model: "/models/deer3d.stl", file: "deer3d-x2d.gcode.3mf", view: [0.75, 0.3, 1], printMinutes: 433, grams: 100,

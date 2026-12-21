@@ -62,7 +62,7 @@ publish "$T/out/dragon3d/dragon3d-x2d.gcode.3mf"
 fi
 
 # Tidekeeper Dragon: our own Bambu Studio project, painted in 4 filaments. It is sliced exactly as saved
-# (its own X2D settings: 0.20 mm, 2 walls, lightning infill, tree supports, all 4 filaments on one nozzle).
+# (its own X2D settings: 0.20 mm, 2 walls, lightning infill, tree supports; filament 3 on the second nozzle, the rest on the first).
 TK="$H/incoming/tidekeeper/tidekeeper.3mf"
 if [ -f "$TK" ] && { [ -z "$ONLY" ] || [ "$ONLY" = tidekeeper ]; }; then
   o="$T/out/tidekeeper"; rm -rf "$o"; mkdir -p "$o"
