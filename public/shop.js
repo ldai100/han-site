@@ -12,7 +12,7 @@ const STATUS_WORDS = {
 
 let catalog;
 let classCode = sessionStorage.getItem("classCode") || "";
-const pick = { toyId: null, colorId: null };
+const pick = { toyId: null, colors: {} }; // colors: one color id for each part of the picked toy
 
 function show(stepId) {
   for (const s of document.querySelectorAll(".step")) s.hidden = s.id !== stepId;
@@ -30,21 +30,19 @@ async function api(path, options = {}) {
 
 // ---------- choices ----------
 
-function makeChoice(container, item, key, inner) {
+function makeChoice(container, id, inner, onPick) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "choice";
   b.setAttribute("aria-pressed", "false");
-  b.dataset.id = item.id;
+  b.dataset.id = id;
   b.append(...inner);
   b.onclick = () => {
-    pick[key] = item.id;
     for (const other of container.children) other.setAttribute("aria-pressed", String(other === b));
-    if (key === "toyId") showColorsFor(item);
-    if (key === "toyId" || key === "colorId") updatePreview();
-    $("to-checkout").disabled = !(pick.toyId && pick.colorId);
+    onPick();
   };
   container.append(b);
+  return b;
 }
 
 function span(cls, text) {
@@ -54,29 +52,55 @@ function span(cls, text) {
   return s;
 }
 
+const pickedToy = () => catalog.toys.find((t) => t.id === pick.toyId);
+const colorOf = (id) => catalog.colors.find((c) => c.id === id);
+// The picked colors in part order, e.g. for the 3D model and the order picture.
+const pickedColors = (toy) => toy.parts.map((p) => colorOf(pick.colors[p.id]));
+// "Dragon: Red · Castle: Gray" (or just "Red" for a one-color toy)
+const colorWords = (toy) => toy.parts.length === 1
+  ? pickedColors(toy)[0].name
+  : toy.parts.map((p, i) => `${p.name}: ${pickedColors(toy)[i].name}`);
+
 // Show the picked toy in 3D (preview.js listens for this).
 function updatePreview() {
-  const toy = catalog.toys.find((t) => t.id === pick.toyId);
+  const toy = pickedToy();
   if (!toy) return;
-  const color = catalog.colors.find((c) => c.id === pick.colorId);
   $("preview-emoji").textContent = toy.emoji;
   window.lastToyPreview = {
-    model: toy.model, hex: color ? color.hex : "#9ca3af",
-    pictures: toy.pictures, colorId: color ? color.id : toy.colors[0], credit: toy.credit, view: toy.view,
+    model: toy.model, hexes: pickedColors(toy).map((c) => c.hex),
+    pictures: toy.pictures, colorId: pick.colors[toy.parts[0].id], credit: toy.credit, view: toy.view,
   };
   document.dispatchEvent(new CustomEvent("toy-preview", { detail: window.lastToyPreview }));
 }
 
-// Each toy only comes in some colors (whatever filament Han has for it).
+// Every part of a toy gets its own row of colors (the filament spools Han has). Each part starts in its usual color.
 function showColorsFor(toy) {
-  for (const b of $("colors").children) {
-    const ok = toy.colors.includes(b.dataset.id);
-    b.hidden = !ok;
-    if (!ok && pick.colorId === b.dataset.id) {
-      pick.colorId = null;
-      b.setAttribute("aria-pressed", "false");
+  pick.colors = Object.fromEntries(toy.parts.map((p) => [p.id, p.color]));
+  const rows = toy.parts.map((part) => {
+    const row = document.createElement("div");
+    row.className = "part";
+    const title = document.createElement("h3");
+    title.textContent = toy.parts.length === 1 ? "Color" : part.name;
+    const swatches = document.createElement("div");
+    swatches.className = "choices colors";
+    swatches.setAttribute("role", "group");
+    swatches.setAttribute("aria-label", `Color for: ${part.name}`);
+    for (const id of part.colors) {
+      const c = colorOf(id), dot = span("dot", "");
+      dot.style.background = c.hex;
+      const b = makeChoice(swatches, id, [dot, span("name", c.name)], () => {
+        pick.colors[part.id] = id;
+        updatePreview();
+      });
+      b.setAttribute("aria-pressed", String(id === part.color));
     }
-  }
+    row.append(title, swatches);
+    return row;
+  });
+  $("colors").replaceChildren(...rows);
+  $("colors-hint").textContent = toy.parts.length === 1
+    ? "Tap a color to change it."
+    : "Every part can be a different color. Tap a color to change it and watch the toy change!";
 }
 
 function buildPickers() {
@@ -84,18 +108,17 @@ function buildPickers() {
     const face = t.thumb
       ? Object.assign(document.createElement("img"), { className: "toy-thumb", src: t.thumb, alt: "", loading: "lazy" })
       : span("emoji-big", t.emoji);
-    makeChoice($("toys"), t, "toyId", [
+    const b = makeChoice($("toys"), t.id, [
       face, span("name", t.name), span("small", t.about),
       span("name", t.orderable ? money(t.price) : "Coming soon!"),
-    ]);
-    if (!t.orderable) $("toys").lastChild.disabled = true; // no 3D model to print from yet
+    ], () => {
+      pick.toyId = t.id;
+      showColorsFor(t);
+      updatePreview();
+      $("to-checkout").disabled = false;
+    });
+    if (!t.orderable) b.disabled = true; // no 3D model to print from yet
   }
-  for (const c of catalog.colors) {
-    const dot = span("dot", "");
-    dot.style.background = c.hex;
-    makeChoice($("colors"), c, "colorId", [dot, span("name", c.name)]);
-  }
-  for (const b of $("colors").children) b.hidden = true; // shown once a toy is picked
 }
 
 // ---------- steps ----------
@@ -115,10 +138,13 @@ $("code-form").onsubmit = async (e) => {
 };
 
 $("to-checkout").onclick = () => {
-  const toy = catalog.toys.find((t) => t.id === pick.toyId);
-  const color = catalog.colors.find((c) => c.id === pick.colorId);
+  const toy = pickedToy();
+  const words = colorWords(toy);
+  const lines = typeof words === "string"
+    ? [span("", `${toy.emoji} ${toy.name} in ${words}`)]
+    : [span("", `${toy.emoji} ${toy.name}`), ...words.map((w) => span("summary-color", w))];
   $("summary").replaceChildren(
-    span("", `${toy.emoji} ${toy.name} in ${color.name}`), document.createElement("br"),
+    ...lines.flatMap((l) => [l, document.createElement("br")]),
     span("", `Price: ${money(toy.price)} in pretend coins`),
   );
   $("pay-error").textContent = "";
@@ -131,7 +157,7 @@ $("pay").onclick = async () => {
   $("pay").disabled = true;
   const { ok, data } = await api("/api/orders", {
     method: "POST",
-    body: { classCode, ...pick, pretendPaid: true },
+    body: { classCode, toyId: pick.toyId, colors: pick.colors, pretendPaid: true },
   });
   $("pay").disabled = false;
   if (!ok) {
@@ -146,12 +172,12 @@ $("pay").onclick = async () => {
   remember(o.code);
   $("done-code").textContent = o.code;
   $("done-text").textContent = `${o.toy} in ${o.color}.`;
-  const toy = catalog.toys.find((t) => t.id === pick.toyId);
-  const color = catalog.colors.find((c) => c.id === pick.colorId);
+  const toy = pickedToy();
+  const colors = pickedColors(toy);
   document.dispatchEvent(new CustomEvent("order-done", {
     detail: {
-      model: toy.model, hex: color.hex, label: `${o.code} · ${toy.name} · ${color.name}`,
-      picture: toy.pictures ? `${toy.pictures}-${color.id}.png` : null,
+      model: toy.model, hexes: colors.map((c) => c.hex), label: `${o.code} · ${toy.name} · ${colors.map((c) => c.name).join(", ")}`,
+      picture: toy.pictures ? `${toy.pictures}-${colors[0].id}.png` : null,
     },
   }));
   show("step-done");

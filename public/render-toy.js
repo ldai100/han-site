@@ -1,4 +1,4 @@
-// Draws a toy's 3D model in a color and returns a picture of it (used for order pictures).
+// Draws a toy's 3D model in its colors and returns a picture of it (used for order pictures).
 // Same lighting as the shop preview, so the picture matches what the kid saw.
 import * as THREE from "three";
 import { STLLoader } from "/vendor/STLLoader.js";
@@ -62,45 +62,46 @@ export function sizeText(geo) {
   return `About ${cm(s.x)} × ${cm(s.z)} cm, ${cm(s.y)} cm thick`;
 }
 
-// Multi-color models are STLs with face colors. Faces in the toy's main color come in as magenta
-// (red and blue full); paint them the color the kid picked. Their green value, if any, is a baked
-// soft shadow (0 = none): it darkens the picked color in creases, so carved detail shows.
-// Returns false for ordinary one-color models.
+// Multi-color models are STLs whose face "colors" are really labels: red = which part of the toy the
+// face belongs to (0 = part 1, 1 = part 2, …) and green = a baked soft shadow (0 = none) that darkens
+// the part's color in creases, so carved detail shows. paint() gives every part its picked color.
+// `hexes` is one color per part (or one color for everything). Returns false for one-color models.
 const toSrgb = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
 const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
-export function paint(geo, hex) {
+const asList = (hexes) => (Array.isArray(hexes) ? hexes : [hexes]);
+export function paint(geo, hexes) {
   const c = geo.attributes.color;
   if (!c) return false;
-  if (!geo.userData.main) {
-    const main = [], shade = [];
-    for (let i = 0; i < c.count; i++) if (c.getX(i) > 0.99 && c.getZ(i) > 0.99 && c.getY(i) < 0.25) {
-      main.push(i);
-      shade.push(1 - toSrgb(c.getY(i)) * (31 / 15));
+  if (!geo.userData.part) {
+    const part = new Uint8Array(c.count), shade = new Float32Array(c.count);
+    for (let i = 0; i < c.count; i++) {
+      part[i] = Math.round(toSrgb(c.getX(i)) * 31);
+      shade[i] = 1 - toSrgb(c.getY(i));
     }
-    geo.userData.main = main;
-    geo.userData.shade = shade;
+    geo.userData = { part, shade }; // a fresh object: the cached model this was cloned from stays untouched
   }
-  const col = new THREE.Color(hex);
-  const sr = toSrgb(col.r), sg = toSrgb(col.g), sb = toSrgb(col.b);
-  const { main, shade } = geo.userData;
-  for (let k = 0; k < main.length; k++) {
-    const s = shade[k];
-    if (s > 0.999) c.setXYZ(main[k], col.r, col.g, col.b);
-    else c.setXYZ(main[k], toLinear(sr * s), toLinear(sg * s), toLinear(sb * s));
+  const list = asList(hexes).map((hex) => {
+    const col = new THREE.Color(hex || "#9ca3af");
+    return [toSrgb(col.r), toSrgb(col.g), toSrgb(col.b)];
+  });
+  const { part, shade } = geo.userData;
+  for (let i = 0; i < c.count; i++) {
+    const rgb = list[Math.min(part[i], list.length - 1)], s = shade[i];
+    c.setXYZ(i, toLinear(rgb[0] * s), toLinear(rgb[1] * s), toLinear(rgb[2] * s));
   }
   c.needsUpdate = true;
   return true;
 }
 
-export function makeMaterial(geo, hex) {
-  if (paint(geo, hex)) return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08 });
-  return new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.05 });
+export function makeMaterial(geo, hexes) {
+  if (paint(geo, hexes)) return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08 });
+  return new THREE.MeshStandardMaterial({ color: asList(hexes)[0], roughness: 0.55, metalness: 0.05 });
 }
 
-// Returns a Blob (PNG) of the model in the given color, on a soft background.
-export async function renderToyPicture(modelUrl, hex, { size = 800, label = "", view } = {}) {
+// Returns a Blob (PNG) of the model in the given colors (one per part), on a soft background.
+export async function renderToyPicture(modelUrl, hexes, { size = 800, label = "", view } = {}) {
   const geo = prepareGeometry(await loadModel(modelUrl));
-  const material = makeMaterial(geo, hex);
+  const material = makeMaterial(geo, hexes);
   const scene = new THREE.Scene();
   addLights(scene);
   scene.add(new THREE.Mesh(geo, material));
@@ -128,7 +129,10 @@ export async function renderToyPicture(modelUrl, hex, { size = 800, label = "", 
   ctx.drawImage(renderer.domElement, 0, 0);
   if (label) {
     ctx.fillStyle = "#312e81";
-    ctx.font = `bold ${Math.round(size / 26)}px system-ui, sans-serif`;
+    // A label with several color names can be long: shrink it until it fits.
+    let px = Math.round(size / 26);
+    ctx.font = `bold ${px}px system-ui, sans-serif`;
+    while (px > 10 && ctx.measureText(label).width > size * 0.94) ctx.font = `bold ${--px}px system-ui, sans-serif`;
     ctx.textAlign = "center";
     ctx.fillText(label, size / 2, size - size / 22);
   }

@@ -78,3 +78,11 @@ button.secondary { background: #e2e8f0; color: #1f2937; box-shadow: 0 4px 0 #94a
   padding: .7rem 1.2rem; border-radius: 999px; text-decoration: none; font-weight: 700;
   box-shadow: 0 4px 0 #b45309;
 }
+
+/* One row of colors for each part of the toy */
+.part h3 { margin: .2rem 0 .4rem; font-size: 1.05rem; }
+.part .colors { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: .45rem; margin-bottom: .9rem; }
+.part .choice { padding: .4rem .2rem; }
+.part .dot { width: 1.7rem; height: 1.7rem; margin-bottom: .15rem; }
+.part .name { font-size: .85rem; }
+.summary-color { font-size: .95rem; color: #475569; }

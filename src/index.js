@@ -1,5 +1,5 @@
 // Han's shop server. Everything that isn't /api/* or /admin is served straight from ./public.
-import { TOYS, COLORS, FILAMENT_CENTS_PER_KG, colorsFor, isOrderable, printSpec } from "./catalog.js";
+import { TOYS, COLORS, FILAMENT_CENTS_PER_KG, colorsForPart, defaultColor, hasColors, amsTray, isOrderable, printSpec } from "./catalog.js";
 import ADMIN_HTML from "./admin.html";
 
 const STATUSES = ["requested", "approved", "declined", "printing", "printed", "delivered"];
@@ -74,7 +74,7 @@ export default {
       // ----- public shop API -----
       if (path === "/api/catalog" && method === "GET") {
         // Only offer toys and colors that can actually be printed right now.
-        const toys = TOYS.map((t) => ({
+        const toys = TOYS.filter(hasColors).map((t) => ({
           id: t.id, name: t.name, emoji: t.emoji, price: t.price, about: t.about,
           // Licensed models stay private: the shop gets pictures instead of the model file.
           model: t.pictures ? null : t.display || t.model,
@@ -85,8 +85,9 @@ export default {
             ? { designer: t.source.designer, site: t.source.site, url: t.source.url, license: t.source.license }
             : t.source ? { designer: t.source.designer } : null,
           orderable: isOrderable(t),
-          colors: colorsFor(t).map((c) => c.id),
-        })).filter((t) => t.colors.length);
+          // One color to pick for each part of the toy; `color` is what it starts as.
+          parts: t.parts.map((p) => ({ id: p.id, name: p.name, color: defaultColor(p).id, colors: colorsForPart(p).map((c) => c.id) })),
+        }));
         const colors = COLORS.filter((c) => c.inStock).map(({ id, name, hex }) => ({ id, name, hex }));
         return json({ toys, colors, shopOpen: Boolean(env.CLASS_CODE) });
       }
@@ -153,14 +154,29 @@ async function isGrownUp(request, env) {
   return crypto.subtle.timingSafeEqual(a, b);
 }
 
+// The colors of an order, one per part of the toy. Orders from before every part could be picked have one color.
+function orderColors(row, spec) {
+  if (spec && Array.isArray(spec.colors) && spec.colors.length) {
+    return spec.colors.map((c) => ({ part: c.name, color: c.color, hex: c.hex }));
+  }
+  const c = COLORS.find((x) => x.id === row.color_id);
+  return [{ part: null, color: c ? c.name : row.color_id, hex: c ? c.hex : "#999" }];
+}
+
 function describe(row, { admin = false } = {}) {
   const toy = TOYS.find((t) => t.id === row.toy_id);
   const color = COLORS.find((c) => c.id === row.color_id);
+  let spec = null;
+  if (row.print_spec) {
+    try { spec = JSON.parse(row.print_spec); } catch {}
+  }
+  const colors = orderColors(row, spec);
   return {
     code: row.code,
     toy: toy ? `${toy.emoji} ${toy.name}` : row.toy_id,
-    color: color ? color.name : row.color_id,
-    colorHex: color ? color.hex : "#999",
+    color: colors.map((c) => c.color).join(", "),
+    colorHex: colors[0].hex,
+    colors,
     animal: row.icon_id || null, // older orders had a "pickup animal"; new ones don't
     price: row.price_cents,
     printMinutes: row.print_minutes,
@@ -170,16 +186,9 @@ function describe(row, { admin = false } = {}) {
     approvedAt: row.approved_at,
     hasPicture: Boolean(row.has_picture),
     ...(admin ? printTicket(toy, color) : {}),
-    ...(admin ? { spec: orderSpec(row, toy, color) } : {}),
+    // Orders from before specs existed get one from today's catalog.
+    ...(admin ? { spec: spec || (toy && color ? printSpec(toy, toy.parts.map((p, i) => (i ? defaultColor(p) : color))) : null) } : {}),
   };
-}
-
-// The order's frozen print spec. Orders from before specs existed get one from today's catalog.
-function orderSpec(row, toy, color) {
-  if (row.print_spec) {
-    try { return JSON.parse(row.print_spec); } catch {}
-  }
-  return toy && color ? printSpec(toy, color) : null;
 }
 
 // Everything the grown-up needs at the printer for this order.
@@ -205,14 +214,20 @@ async function placeOrder(request, env) {
     return json({ error: "That class code isn't right. Ask Han for it!" }, 403);
   }
   const toy = TOYS.find((t) => t.id === body.toyId);
-  const color = COLORS.find((c) => c.id === body.colorId);
-  if (!toy || !color) return json({ error: "Please pick a toy and a color." }, 400);
+  if (!toy || !hasColors(toy)) return json({ error: "Please pick a toy." }, 400);
   if (!isOrderable(toy)) {
     return json({ error: `The ${toy.name} is coming soon! Pick another toy for now.` }, 400);
   }
-  if (!colorsFor(toy).includes(color)) {
-    return json({ error: `Sorry, the ${toy.name} isn't available in ${color.name} right now. Pick another color!` }, 400);
+  // One color for every part of the toy: { partId: colorId }. A part that isn't picked keeps its usual color.
+  const wanted = body.colors && typeof body.colors === "object" ? body.colors : {};
+  const picks = [];
+  for (const part of toy.parts) {
+    const id = wanted[part.id];
+    const c = id == null ? defaultColor(part) : colorsForPart(part).find((x) => x.id === id);
+    if (!c) return json({ error: `Sorry, that color isn't available for the ${toy.name} right now. Pick another color!` }, 400);
+    picks.push(c);
   }
+  const color = picks[0];
   if (body.pretendPaid !== true) return json({ error: "Please finish the pretend checkout first." }, 400);
 
   const day = today(env);
@@ -229,7 +244,7 @@ async function placeOrder(request, env) {
         `INSERT INTO orders (code, toy_id, color_id, icon_id, price_cents, print_minutes, payment, order_day, print_spec)
          VALUES (?, ?, ?, ?, ?, ?, 'pretend', ?, ?)`
       )
-        .bind(code, toy.id, color.id, "", toy.price, toy.printMinutes ?? 0, day, JSON.stringify(printSpec(toy, color)))
+        .bind(code, toy.id, color.id, "", toy.price, toy.printMinutes ?? 0, day, JSON.stringify(printSpec(toy, picks)))
         .run();
       const row = await env.DB.prepare("SELECT * FROM orders WHERE code = ?").bind(code).first();
       return json({ order: describe(row) }, 201);
@@ -262,6 +277,8 @@ async function listOrders(env) {
     .first();
   return json({
     orders: results.map((r) => describe(r, { admin: true })),
+    // What's on the shelf and in the AMS right now (an order's spec is frozen from when it was placed).
+    spools: COLORS.map((c) => ({ id: c.id, name: c.name, hex: c.hex, material: c.material, inStock: c.inStock, amsSlot: c.amsSlot, tray: amsTray(c.amsSlot) })),
     todayCount,
     dailyLimit: Number(env.DAILY_ORDER_LIMIT || 10),
     nightlyPrintLimit: Number(env.NIGHTLY_PRINT_LIMIT || 1),

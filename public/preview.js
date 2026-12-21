@@ -1,4 +1,4 @@
-// 3D preview of the picked toy, in the picked color. Drag to spin it!
+// 3D preview of the picked toy, in the picked colors. Drag to spin it!
 // Uses three.js from /vendor (no outside servers).
 import * as THREE from "three";
 import { OrbitControls } from "/vendor/OrbitControls.js";
@@ -40,7 +40,7 @@ controls.addEventListener("start", () => (controls.autoRotate = false)); // stop
 
 const material = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.55, metalness: 0.05 });
 const colorMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08 }); // multi-color toys
-let lastHex = "#9ca3af";
+let lastHexes = ["#9ca3af"];
 let mesh = null;
 let current = null;
 
@@ -54,11 +54,11 @@ function resize() {
 }
 new ResizeObserver(resize).observe(canvasBox);
 
-async function show({ model, hex, pictures, colorId, credit, view }) {
-  if (hex) {
-    lastHex = hex;
-    material.color.set(hex);
-    if (mesh) paint(mesh.geometry, hex);
+async function show({ model, hexes, pictures, colorId, credit, view }) {
+  if (hexes) {
+    lastHexes = hexes;
+    material.color.set(hexes[0]);
+    if (mesh && model === current) paint(mesh.geometry, hexes);
   }
   showCredit(credit);
   box.hidden = false;
@@ -90,7 +90,7 @@ async function show({ model, hex, pictures, colorId, credit, view }) {
     const geo = prepareGeometry(await loadModel(model));
     if (model !== current) return; // they picked something else while it loaded
     if (mesh) scene.remove(mesh);
-    mesh = new THREE.Mesh(geo, paint(geo, lastHex) ? colorMaterial : material);
+    mesh = new THREE.Mesh(geo, paint(geo, lastHexes) ? colorMaterial : material);
     scene.add(mesh);
 
     resize();
@@ -115,7 +115,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // The "Order sent!" screen shows a picture of exactly what was ordered.
-async function showOrderPicture({ model, hex, label, picture }) {
+async function showOrderPicture({ model, hexes, label, picture }) {
   const img = document.getElementById("done-picture");
   img.hidden = true;
   if (picture) {
@@ -125,7 +125,7 @@ async function showOrderPicture({ model, hex, label, picture }) {
   }
   if (!model) return;
   try {
-    const blob = await renderToyPicture(model, hex, { size: 600, label });
+    const blob = await renderToyPicture(model, hexes, { size: 600, label });
     img.src = URL.createObjectURL(blob);
     img.hidden = false;
   } catch {}

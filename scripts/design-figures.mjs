@@ -104,13 +104,13 @@ ${parts.map((p, i) => `    <part id="${i + 1}" subtype="normal_part">
 
 // Colored STL for the shop (and close-up crops while designing).
 function writeColoredStl(parts, shift, name) {
-  // Colored STL for the shop: color 1 ("main") faces are left for the shop to paint in the picked
-  // color; the other parts carry their fixed colors (VisCAM-style face colors).
+  // Colored STL for the shop: each face's "color" is the number of its color part (red = 0, 1, 2 … for
+  // part 1, 2, 3 … of the toy in src/catalog.js; green = shadow, none here; blue = 31). The shop paints
+  // every part in the color the kid picked (public/render-toy.js).
   const tris = [];
   parts.forEach((p, i) => {
     const mesh = p.mesh.simplify(Number(process.env.SHOP_SIMPLIFY || 0.35)).getMesh(), v = mesh.vertProperties, np = mesh.numProp, t = mesh.triVerts;
-    const hex = p.color.hex.replace("#", ""), r = parseInt(hex.slice(0, 2), 16) >> 3, g = parseInt(hex.slice(2, 4), 16) >> 3, bl = parseInt(hex.slice(4, 6), 16) >> 3;
-    const packed = i === 0 ? 0x8000 : (r | (g << 5) | (bl << 10)); // 0x8000 = "use the default (main) color"
+    const packed = i | (31 << 10);
     for (let k = 0; k < t.length; k += 3) tris.push([t[k], t[k + 1], t[k + 2]].map((q) => [v[q * np], v[q * np + 1], v[q * np + 2]]), packed);
   });
   const count = tris.length / 2, buf = Buffer.alloc(84 + count * 50);

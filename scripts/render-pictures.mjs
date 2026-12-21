@@ -9,7 +9,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { join, extname } from "node:path";
 import { tmpdir } from "node:os";
-import { TOYS, COLORS } from "../src/catalog.js";
+import { TOYS, COLORS, defaultColor, colorsForPart } from "../src/catalog.js";
 
 const ROOT = new URL("../public/", import.meta.url).pathname;
 const OUT = join(ROOT, "toy-pictures");
@@ -21,8 +21,8 @@ const PAGE = `<!DOCTYPE html><html><head>
 <script type="importmap">{ "imports": { "three": "/vendor/three.module.min.js" } }</script>
 <script type="module">
   import { renderToyPicture } from "/render-toy.js";
-  window.renderOne = async (model, hex, size, view) => {
-    const blob = await renderToyPicture(model, hex, { size, view });
+  window.renderOne = async (model, hexes, size, view) => {
+    const blob = await renderToyPicture(model, hexes, { size, view });
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let s = ""; for (const b of bytes) s += String.fromCharCode(b);
     return btoa(s);
@@ -62,24 +62,25 @@ try {
   for (let i = 0; i < 40 && !(await run("window.ready === true")).result?.result?.value; i++) await sleep(250);
 
   await mkdir(OUT, { recursive: true });
+  // A toy is drawn with every part in its usual color; `colorId` changes part 1 (the main color).
   const render = async (toy, colorId, size, name, view) => {
-    const color = COLORS.find((c) => c.id === colorId);
-    const r = await run(`renderOne(${JSON.stringify(toy.display || toy.model)}, ${JSON.stringify(color.hex)}, ${size}, ${JSON.stringify(view || toy.view || null)} || undefined)`);
+    const hexes = toy.parts.map((p, i) => (i === 0 && colorId ? COLORS.find((c) => c.id === colorId) : defaultColor(p)).hex);
+    const r = await run(`renderOne(${JSON.stringify(toy.display || toy.model)}, ${JSON.stringify(hexes)}, ${size}, ${JSON.stringify(view || toy.view || null)} || undefined)`);
     const b64 = r.result?.result?.value;
-    if (!b64) throw new Error(`Couldn't render ${toy.id} in ${colorId}: ${JSON.stringify(r.result?.exceptionDetails?.exception?.description || r)}`);
+    if (!b64) throw new Error(`Couldn't render ${toy.id}: ${JSON.stringify(r.result?.exceptionDetails?.exception?.description || r)}`);
     await writeFile(join(OUT, name), Buffer.from(b64, "base64"));
     console.log(`toy-pictures/${name}`);
   };
   if (process.env.PREVIEW) { // PREVIEW=<toy id>: one big picture, for checking a new design
-    const toy = process.env.MODEL ? { id: process.env.PREVIEW, model: process.env.MODEL, colors: ["red"] } : TOYS.find((t) => t.id === process.env.PREVIEW);
+    const toy = process.env.MODEL ? { id: process.env.PREVIEW, model: process.env.MODEL, parts: [{ id: "main", name: "Color", color: "red" }] } : TOYS.find((t) => t.id === process.env.PREVIEW);
     const views = process.env.VIEWS ? process.env.VIEWS.split(";").map((v) => v.split(",").map(Number)) : [undefined];
-    for (const [i, v] of views.entries()) await render(toy, process.env.COLOR || toy.colors[0], 1000, `${toy.id}-preview${i || ""}.png`, v);
+    for (const [i, v] of views.entries()) await render(toy, process.env.COLOR || null, 1000, `${toy.id}-preview${i || ""}.png`, v);
   }
   else for (const toy of TOYS.filter((t) => t.model)) {
     // Every toy gets a small picture for its card in the toy list.
-    await render(toy, toy.colors[0], 240, `${toy.id}-thumb.png`);
+    await render(toy, null, 240, `${toy.id}-thumb.png`);
     // Toys whose model stays private also get a big picture in every color.
-    if (toy.pictures) for (const colorId of toy.colors) await render(toy, colorId, 800, `${toy.id}-${colorId}.png`);
+    if (toy.pictures) for (const c of colorsForPart(toy.parts[0])) await render(toy, c.id, 800, `${toy.id}-${c.id}.png`);
   }
   ws.close();
 } finally {

@@ -31,6 +31,7 @@
     .ticket dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .9rem; margin: 0 0 .7rem; }
     .ticket dt { color: #6b7280; }
     .ticket dd { margin: 0; }
+    .job { margin-bottom: .45rem; }
     .ticket ol { margin: 0 0 .7rem; padding-left: 1.3rem; }
     .warn { color: #b45309; font-weight: 600; }
     .small { font-size: .8rem; }
@@ -87,6 +88,7 @@ const actions = {
   delivered: [],
 };
 let orders = [];
+let spools = []; // what's on the shelf and in the AMS right now
 
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -104,13 +106,36 @@ function licenseLine(src) {
     : `${src.designer} (${src.license})`;
 }
 
+// ---------- colors ----------
+
+// The order's colors, one per part of the toy (orders from before every part could be picked have one).
+const colorsOf = (o) => o.spec?.colors?.length ? o.spec.colors
+  : [{ part: "main", name: "Color", colorId: null, color: o.spec?.filament?.color || o.color, hex: o.spec?.filament?.hex || o.colorHex, material: o.spec?.filament?.material || "" }];
+const colorNames = (o) => colorsOf(o).map((c) => c.color).join(", ");
+// Where a color's spool is right now.
+const spoolOf = (c) => spools.find((sp) => sp.id === c.colorId) || spools.find((sp) => !c.colorId && sp.name === c.color) || null;
+const slotWords = (c) => {
+  const sp = spoolOf(c);
+  if (sp && !sp.inStock) return "OUT OF STOCK";
+  return sp?.amsSlot ? `AMS slot ${sp.amsSlot}` : "not in the AMS: load it first";
+};
+// The print jobs of an order: one per print file, with the color for each of the file's filaments.
+// For each job, amsMapping is what a Bambu printer wants when a job is sent to it: the AMS tray
+// (0 = A1, 1 = A2, …) for the file's filament 1, 2, … It is null until every color is loaded.
+function jobsOf(o) {
+  return (o.spec?.jobs || []).map((j) => {
+    const trays = j.filaments.map((f) => spoolOf(f)?.tray ?? null);
+    return { ...j, name: j.file === o.spec.printFile ? printFileName(o) : `${o.code}-${j.file.split("/").pop()}`, amsMapping: trays.every((t) => t != null) ? trays : null };
+  });
+}
+
 // ---------- order picture ----------
 
 async function makePicture(o) {
   const s = o.spec;
   if (!s?.model) throw new Error("This toy has no 3D model, so there's no picture.");
-  const blob = await renderToyPicture(s.model, s.filament.hex, {
-    size: 800, label: `${o.code} · ${s.toy.name} · ${s.filament.color}`,
+  const blob = await renderToyPicture(s.model, colorsOf(o).map((c) => c.hex), {
+    size: 800, label: `${o.code} · ${s.toy.name} · ${colorNames(o)}`,
   });
   const r = await fetch(`/api/admin/orders/${o.code}/picture`, { method: "PUT", headers: { "content-type": "image/png" }, body: blob });
   if (!r.ok) throw new Error("Couldn't save the picture: " + (await r.text()));
@@ -173,8 +198,8 @@ function makeZip(files) {
 }
 
 function ticketText(o, names) {
-  const s = o.spec, f = s.filament, st = s.settings;
-  const slot = f.amsSlot ? `AMS slot ${f.amsSlot}` : "NOT in the AMS: load it before printing";
+  const s = o.spec, st = s.settings, colors = colorsOf(o), jobs = jobsOf(o);
+  const spool = (c) => `${c.color} ${c.material}`.trim();
   const lines = [
     "HAN'S 3D PRINT SHOP · PRINT TICKET",
     "===================================",
@@ -182,7 +207,7 @@ function ticketText(o, names) {
     `Status:         ${o.status}`,
     `Placed:         ${o.createdAt}`,
     `Toy:            ${s.toy.name}`,
-    `Color:          ${f.color} ${f.material} (${f.hex}), ${slot}`,
+    ...colors.map((c, i) => `${(i ? "" : colors.length > 1 ? "Colors:" : "Color:").padEnd(16)}${colors.length > 1 ? `${c.name}: ` : ""}${spool(c)} (${c.hex}), ${slotWords(c)}`),
     o.animal ? `Pickup animal:  ${o.animal}` : null,
     `Price:          ${money(o.price)} (pretend coins)`,
     `Estimate:       about ${s.printMinutes ?? "?"} min, ${s.grams ?? "?"} g of filament`,
@@ -208,19 +233,22 @@ function ticketText(o, names) {
     `  Infill:       ${st.infill}`,
     `  Supports:     ${st.supports}`,
     `  Brim:         ${st.brim}`,
-    `  Filament:     ${f.color} ${f.material}${f.amsSlot ? ` in AMS slot ${f.amsSlot}` : ""}`,
     st.filaments ? `  COLORS:       ${st.filaments}` : null,
     st.notes ? `  Notes:        ${st.notes}` : null,
+    ...(jobs.length ? ["", "FILAMENTS (map each filament of the print file to this color when you send it)",
+      ...jobs.flatMap((j) => [`  ${j.name} (${j.about})`,
+        ...j.filaments.map((f) => `    Filament ${f.filament} = ${spool(f)} (${f.name}), ${slotWords(f)}`),
+        `    AMS mapping: ${j.amsMapping ? `[${j.amsMapping.join(", ")}]` : "not ready (load every color into the AMS first)"}`])] : []),
     "",
     "STEPS",
     "  1. Check the print bed is clear and clean.",
-    `  2. Make sure ${f.color} ${f.material} is loaded${f.amsSlot ? ` in AMS slot ${f.amsSlot}` : " (it's not in the AMS yet)"}.`,
+    `  2. Make sure these spools are loaded: ${[...new Set(colors.map(spool))].join(", ")}.`,
     names.printFile && isSliced(s.printFile)
       ? `  3. Open ${names.printFile} in Bambu Studio, then Print and pick the X2D.`
       : names.printFile
-        ? `  3. Open ${names.printFile} in Bambu Studio. Pick the X2D as the printer (keep the designer's settings), set the filament to ${f.color} ${f.material}, Slice, then Print.`
+        ? `  3. Open ${names.printFile} in Bambu Studio. Pick the X2D as the printer (keep the designer's settings), set the filaments to the colors above, Slice, then Print.`
         : `  3. Open ${names.model} in Bambu Studio, choose the settings above, Slice, then Print and pick the X2D.`,
-    `  4. Map the filament to ${f.color} if Bambu Studio asks.`,
+    jobs.length ? "  4. When Bambu Studio asks, map each filament to the color listed under FILAMENTS." : `  4. Map the filament to ${spool(colors[0])} if Bambu Studio asks.`,
     "  5. On the admin page, press \"Start printing\". When it's done, press \"Printed!\".",
     `  6. Compare the toy with ${names.picture}.`,
     names.card ? `  7. Print ${names.card} and put it in the bag with the toy.` : null,
@@ -260,7 +288,9 @@ async function downloadPackage(o, button) {
     if (names.card) files.push({ name: names.card, data: await bytes(s.source.card) });
     for (const x of names.extras) files.push({ name: x.name, data: await bytes(x.url) });
     const { spec, ...order } = o;
-    files.push({ name: names.json, data: enc.encode(JSON.stringify({ order, printSpec: spec }, null, 2)) });
+    // `jobs` is what a program needs to send this order to the printer: each file, and the AMS tray for each of its filaments.
+    const jobs = jobsOf(o).map((j) => ({ file: j.name, about: j.about, plate: 1, filaments: j.filaments.map((f) => ({ ...f, ...(spoolOf(f) ? { amsSlot: spoolOf(f).amsSlot } : {}) })), amsMapping: j.amsMapping }));
+    files.push({ name: names.json, data: enc.encode(JSON.stringify({ order, jobs, printSpec: spec }, null, 2)) });
 
     const a = el("a", { href: URL.createObjectURL(makeZip(files)), download: `${o.code}-print-package.zip` });
     document.body.append(a);
@@ -300,7 +330,7 @@ function table(list) {
     tr.insertCell().append(o.hasPicture ? el("img", { className: "thumb", src: `/api/admin/orders/${o.code}/picture`, alt: "" }) : "");
     tr.insertCell().append(el("code", { textContent: o.code }));
     tr.insertCell().append(o.toy, o.spec?.model ? "" : el("div", { className: "warn small", textContent: "no 3D model yet" }));
-    tr.insertCell().append(swatch(o.colorHex), o.color);
+    tr.insertCell().append(...colorsOf(o).flatMap((c, i) => [i ? " " : "", swatch(c.hex), c.color]));
     tr.insertCell().textContent = money(o.price) + " (pretend)";
     tr.insertCell().append(el("span", { className: "pill " + o.status, textContent: o.status }));
     tr.insertCell().append(buttons(o));
@@ -328,18 +358,28 @@ function ticket(o) {
     picBox.append(el("p", { className: "warn", textContent: "No 3D model for this toy yet, so no picture." }));
   }
 
-  const f = s?.filament || {};
   const st = s?.settings || {};
+  const colors = colorsOf(o), jobs = jobsOf(o);
+  const where = (c) => {
+    const sp = spoolOf(c);
+    if (sp && !sp.inStock) return el("span", { className: "warn", textContent: "out of stock" });
+    return sp?.amsSlot ? el("b", { textContent: "AMS slot " + sp.amsSlot }) : el("span", { className: "warn", textContent: "not in the AMS: load it first" });
+  };
+  const colorLine = (c, lead) => el("div", {}, lead, swatch(c.hex), `${c.color} ${c.material || ""} `, where(c));
   const dl = el("dl");
   const rows = [
-    ["Filament", el("span", {}, swatch(o.colorHex), `${o.color} ${f.material || ""} `,
-      f.amsSlot ? el("b", { textContent: "AMS slot " + f.amsSlot })
-                : el("span", { className: "warn", textContent: "not in the AMS: load it first" }))],
+    jobs.length
+      ? ["Filaments", el("div", {}, ...jobs.map((j) => el("div", { className: "job" },
+          jobs.length > 1 ? el("div", { className: "small note", textContent: `${j.file.split("/").pop()} (${j.about})` }) : null,
+          ...j.filaments.map((f) => colorLine(f, `Filament ${f.filament} · ${f.name}: `)),
+          el("div", { className: "small note", textContent: j.amsMapping ? `AMS mapping for sending: [${j.amsMapping.join(", ")}]` : "AMS mapping: not ready until every color is loaded" }))))]
+      : ["Filament", el("div", {}, ...colors.map((c) => colorLine(c, colors.length > 1 ? `${c.name}: ` : "")))],
     ["3D model", s?.model ? el("a", { href: s.model, download: `${fileBase(o)}.stl`, textContent: `${fileBase(o)}.stl` })
                           : el("span", { className: "warn", textContent: "none yet" })],
     ["Print file", s?.printFile ? el("span", {}, el("a", { href: s.printFile, download: printFileName(o), textContent: printFileName(o) }),
                                     isSliced(s.printFile) ? " (sliced, ready to print)" : " (Bambu Studio project: open, slice, print)")
                                 : el("span", { className: "note", textContent: "not sliced yet: slice the 3D model with the settings below" })],
+    s?.projectFile ? ["Project", el("span", {}, el("a", { href: s.projectFile, download: `${fileBase(o)}.3mf`, textContent: `${fileBase(o)}.3mf` }), " (unsliced Bambu Studio project, for slicing again)")] : null,
     s?.extraFiles?.length ? ["More plates", el("span", {}, ...s.extraFiles.flatMap((x, i) => [i ? " · " : "",
       el("a", { href: x.url, download: `${o.code}-${x.url.split("/").pop()}`, textContent: x.url.split("/").pop() }), ` (${x.about})`]))] : null,
     s?.assembly ? ["Assembly", el("span", { className: "note", textContent: "a kit: the steps are in the print ticket (in the print package)" })] : null,
@@ -383,6 +423,7 @@ async function load() {
   const r = await fetch("/api/admin/orders", { cache: "no-store" });
   const d = await r.json();
   orders = d.orders;
+  spools = d.spools || [];
   const printing = orders.filter((o) => o.status === "printing");
   const approved = orders.filter((o) => o.status === "approved")
     .sort((a, b) => (a.approvedAt || "").localeCompare(b.approvedAt || ""));

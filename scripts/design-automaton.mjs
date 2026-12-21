@@ -371,15 +371,16 @@ lap("checked");
 
 // =====================================================================================
 // Shop model: the whole automaton put together (at a pose with the wings up), as a colored STL.
-// Faces in the kid's color are stored as magenta and painted by the shop; the rest keep their colors.
+// Each face is marked with its color part (0 dragon, 1 details, 2 castle, 3 mechanism: the toy's `parts` in
+// src/catalog.js) and the shop paints every part in the color the kid picked (public/render-toy.js).
 // =====================================================================================
 const GOLD = "#f5b82e", STONE = "#9ca3af", WHITE = "#e5e7eb", BRASS = "#d97706";
 function writeColoredStl(file, parts, simplify = 0.3) {
   const tris = [];
   let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-  for (const { mesh, hex } of parts) {
+  for (const { mesh, part } of parts) {
     const m = mesh.simplify(simplify).getMesh(), v = m.vertProperties, np = m.numProp, t = m.triVerts;
-    const packed = hex ? ((parseInt(hex.slice(1, 3), 16) >> 3) | ((parseInt(hex.slice(3, 5), 16) >> 3) << 5) | ((parseInt(hex.slice(5, 7), 16) >> 3) << 10)) : 0x8000;
+    const packed = part | (31 << 10); // red = part number, green = shadow (none), blue = 31
     for (let k = 0; k < t.length; k += 3) {
       const pts = [t[k], t[k + 1], t[k + 2]].map((q) => [v[q * np], v[q * np + 1], v[q * np + 2]]);
       for (const p of pts) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); }
@@ -402,14 +403,14 @@ function writeColoredStl(file, parts, simplify = 0.3) {
 const SHOW = Number(process.env.SHOW_FRAME || 250);      // crank angle for the shop picture
 const at = (m, part) => m.transform(pose(part, SHOW));
 writeColoredStl(new URL("automaton.stl", MODELS), [
-  { mesh: bodyR, hex: null }, { mesh: bodyG, hex: GOLD },
-  { mesh: at(headR, "head"), hex: null }, { mesh: at(headG, "head"), hex: GOLD },
-  { mesh: at(wl.red, "wing_l"), hex: null }, { mesh: at(wl.gold, "wing_l"), hex: GOLD },
-  { mesh: at(wr.red, "wing_r"), hex: null }, { mesh: at(wr.gold, "wing_r"), hex: GOLD },
-  { mesh: base, hex: STONE },
-  { mesh: at(finals.shaft, "shaft"), hex: BRASS },
-  ...["rod_wing", "rod_head"].map((n) => ({ mesh: at(mech[n], n), hex: BRASS })),
-  ...["pusher_wing", "pusher_head", "link_wing_l", "link_wing_r", "link_head"].map((n) => ({ mesh: at(mech[n], n), hex: WHITE })),
+  { mesh: bodyR, part: 0 }, { mesh: bodyG, part: 1 },
+  { mesh: at(headR, "head"), part: 0 }, { mesh: at(headG, "head"), part: 1 },
+  { mesh: at(wl.red, "wing_l"), part: 0 }, { mesh: at(wl.gold, "wing_l"), part: 1 },
+  { mesh: at(wr.red, "wing_r"), part: 0 }, { mesh: at(wr.gold, "wing_r"), part: 1 },
+  { mesh: base, part: 2 },
+  { mesh: at(finals.shaft, "shaft"), part: 3 },
+  ...["rod_wing", "rod_head"].map((n) => ({ mesh: at(mech[n], n), part: 3 })),
+  ...["pusher_wing", "pusher_head", "link_wing_l", "link_wing_r", "link_head"].map((n) => ({ mesh: at(mech[n], n), part: 3 })),
 ]);
 lap("saved the shop model");
 
