@@ -12,3 +12,6 @@ How to add one:
 This folder is on the website but **only the grown-up admin can download from it**
 (the server asks for the admin password first). New orders for the toy include the file
 in their print package.
+
+A file bigger than 25 MiB (the Cloud Dragon) is stored here in pieces (`name.part1`, `name.part2`);
+the site joins them, so the download link is still just `name`.

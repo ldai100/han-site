@@ -49,15 +49,15 @@ export const TOYS = [
     ] },
   // ---- Real 3D figures in several colors (scripts/design-figures.mjs) ----
   // The .3mf already has each color part on its own filament: 1 = the color the kid picks,
-  // 2 (and 3) = the fixed detail colors below. The shop's model shows the details in their colors.
-  { id: "dragon3d", name: "Pearl Dragon", emoji: "🐲", price: 800,
-    about: "A Chinese dragon statue for your shelf! It rears up in an S-curve on a round golden stand with a carved key pattern, guarding its pearl. Hundreds of carved overlapping scales, four pebbled legs with four golden-clawed toes each, belly plates, a roaring head with golden antlers and a forked tongue flicking out, and a tail that ends in golden flames.",
-    model: "/models/dragon3d.stl", file: "dragon3d-x2d.gcode.3mf", view: [-0.75, 0.25, 1], printMinutes: 743, grams: 159,
+  // 2 (and 3, 4) = the fixed detail colors below. The shop's model shows the details in their colors.
+  { id: "dragon3d", name: "Cloud Dragon", emoji: "🐲", price: 800,
+    about: "A Chinese dragon statue for your shelf! It coils twice around a pillar of swirling clouds and rears up with a roaring head: golden antlers, a wild golden mane, long whiskers, a beard, golden fangs and golden eyes with dark pupils. Hundreds of carved scales, cream belly plates, a crest of flame fins down its back, four legs with cream talons, and a tail that ends in a fan of flames. It stands on a round golden base with a carved key pattern.",
+    model: "/models/dragon3d.stl", file: "dragon3d-x2d.gcode.3mf", view: [-0.55, 0.22, 1], printMinutes: 1092, grams: 254,
     colors: ["red", "green", "blue", "purple", "black"],
-    source: { designer: "Han, with AI tools", license: "Made for Han: concept picture by FLUX.1 Krea [dev] (outputs allowed for any use), base shape by Tencent Hunyuan3D 2.1 (Tencent Hunyuan 3D 2.1 Community License), then fixed and finished by our own scripts (scripts/ai-figure): scales, leg skin, eyes, tongue, toes, stand and colors. Files stay private: not shared.", commercialUse: false },
-    settings: { process: "0.16mm Standard @BBL X2D", filaments: "Filament 1 (main nozzle) = the picked color (the dragon). Filament 2 (second nozzle) = Yellow or gold (stand, pearl, antlers, tongue, tail flames, eyes, claws).",
-      supports: "On: tree (auto), on build plate only. The head, antlers, tongue and tail flames need them.", infill: "15%", walls: 2,
-      notes: "Ready-made X2D project (sliced and checked in Bambu Studio 2.09: 0.16mm Standard, tree supports, prime tower). Open it in Bambu Studio, set filament 1 to the ordered color, Slice, Print. 130 × 92 × 150 mm, about 12.5 h: start it in the evening. The antlers, tongue and flame tips are thin: peel supports off them slowly." } },
+    source: { designer: "Han, with AI tools", license: "Made for Han. The body, scales, legs, crest, tail, clouds and base are built by our own scripts (scripts/ai-figure). The head starts from generative AI: concept picture by FLUX.1 Krea [dev] (outputs allowed for any use), shape by Tencent Hunyuan3D 2.1 (Tencent Hunyuan 3D 2.1 Community License), then trimmed, given new whiskers and colored by our scripts. Files stay private: not shared.", commercialUse: false },
+    settings: { process: "0.20mm Standard @BBL X2D", filaments: "4 filaments. Filament 1 = the picked color (scales, legs, face). Filament 2 = Yellow or gold (base, antlers, mane, whiskers, beard, fangs, eyes, chest plates). Filament 3 = White or cream (clouds, belly, back fins, talons, tail flames). Filament 4 = Black or dark brown (the two pupils only). Bambu Studio puts them on the two nozzles by itself.",
+      supports: "On: tree (auto), on build plate only. The head, whiskers, legs and tail flames need them.", infill: "15%", walls: 2,
+      notes: "Ready-made X2D print file (sliced and checked in Bambu Studio 2.09: 0.20mm Standard, tree supports, prime tower). Open it in Bambu Studio and print; when you send it, put the ordered color on filament 1. 92 × 103 × 191 mm, about 18.2 h: start it in the evening. Gold is only in the base and the head and cream only in between, so the AMS swaps filament only about 20 times in the whole print. The antlers, whiskers and flame tips are thin: peel supports off them slowly." } },
   { id: "deer3d", name: "Real Deer", emoji: "🦌", price: 800,
     about: "A real 3D stag with big antlers, standing on a little base. Brown coat, cream belly and antlers, black nose and hooves.",
     model: "/models/deer3d.stl", file: "deer3d-x2d.gcode.3mf", view: [0.75, 0.3, 1], printMinutes: 433, grams: 100,

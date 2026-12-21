@@ -35,19 +35,21 @@ if [ -z "$ONLY" ] || [ "$ONLY" = automaton ]; then
   for p in wings body castle; do cp "$T/out/automaton-$p/automaton-$p-x2d.gcode.3mf" "$PF/" 2>/dev/null; done
 fi
 [ "$ONLY" = automaton ] && exit 0
-slice "$H/incoming/dragon3d.3mf" figure.json "#B91C1C;#F5B82E" "$T/out/dragon3d" --export-3mf dragon3d-x2d.gcode.3mf
+# The dragon: 4 filaments (picked colour, gold, cream, dark) at 0.2 mm layers, because it is 190 mm tall.
+DC="#B91C1C;#F5B82E;#F3E6C8;#2B211D"
+slice "$H/incoming/dragon3d.3mf" figure20.json "$DC" "$T/out/dragon3d" --export-3mf dragon3d-x2d.gcode.3mf
 slice "$H/incoming/deer3d.3mf" figure.json "#8B5A2B;#F3E6C8;#1F1F1F" "$T/out/deer3d" --export-3mf deer3d-x2d.gcode.3mf
 cp "$T/out/deer3d/deer3d-x2d.gcode.3mf" "$PF/" 2>/dev/null
-# The dragon ships sliced when the file fits under the site's 25 MiB per-file limit. If a remake pushes it over,
-# an unsliced X2D project with the same settings is made instead (same command without --slice): then set
-# file: "dragon3d-x2d.3mf" in src/catalog.js and tell the parent to click Slice.
+# One site file can be 25 MiB at most. A bigger sliced file is stored in pieces (.part1, .part2, ...) and the
+# Worker sends them as one download (joinedPrintFile in src/index.js).
 g="$T/out/dragon3d/dragon3d-x2d.gcode.3mf"
+rm -f "$PF"/dragon3d-x2d.gcode.3mf "$PF"/dragon3d-x2d.gcode.3mf.part* "$PF"/dragon3d-x2d.3mf
 if [ -f "$g" ] && [ "$(stat -f %z "$g" 2>/dev/null || stat -c %s "$g")" -lt 25500000 ]; then
-  cp "$g" "$PF/"; rm -f "$PF/dragon3d-x2d.3mf"
+  cp "$g" "$PF/"
+elif [ -f "$g" ]; then
+  split -b 20m "$g" "$PF/dragon3d-x2d.gcode.3mf.x"; i=1
+  for f in "$PF"/dragon3d-x2d.gcode.3mf.x*; do mv "$f" "$PF/dragon3d-x2d.gcode.3mf.part$i"; i=$((i+1)); done
+  echo "dragon3d: sliced file is over 25 MiB: stored in $((i-1)) pieces"
 else
-  echo "dragon3d: sliced file is missing or over 25 MiB: making an unsliced project (update file: in src/catalog.js)"
-  o="$T/out/dragon3d-project"; rm -rf "$o"; mkdir -p "$o"; rm -f "$PF/dragon3d-x2d.gcode.3mf"
-  "$B" --load-settings "$T/machine.json;$T/figure.json" --load-filaments "$T/pla.json;$T/pla.json" --filament-colour "#B91C1C;#F5B82E" \
-    --flush-volumes-matrix "$(python3 -I "$H/scripts/x2d/flush_matrix.py" 2)" --wipe-tower-x 30 --wipe-tower-y 205 \
-    --outputdir "$o" --export-3mf dragon3d-x2d.3mf "$H/incoming/dragon3d.3mf" > "$o/log.txt" 2>&1 && cp "$o/dragon3d-x2d.3mf" "$PF/"
+  echo "dragon3d: slicing failed, no print file made"
 fi

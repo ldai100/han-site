@@ -17,6 +17,26 @@ const json = (data, status = 200) =>
     headers: { "content-type": "application/json", "cache-control": "no-store" },
   });
 
+// A site file can be 25 MiB at most. A bigger print file is stored in pieces (name.part1, name.part2, ...:
+// `npm run check-x2d` splits it) and sent here as one download.
+async function joinedPrintFile(url, env) {
+  const parts = [];
+  for (let i = 1; i <= 8; i++) {
+    const r = await env.ASSETS.fetch(new Request(new URL(`${url.pathname}.part${i}`, url)));
+    if (r.status !== 200) break;
+    parts.push(r);
+  }
+  if (!parts.length) return null;
+  const sizes = parts.map((r) => Number(r.headers.get("content-length")));
+  const { readable, writable } = sizes.every((n) => n > 0) ? new FixedLengthStream(sizes.reduce((a, b) => a + b, 0)) : new TransformStream();
+  (async () => {
+    for (const r of parts) await r.body.pipeTo(writable, { preventClose: true });
+    await writable.close();
+  })().catch(() => writable.abort());
+  const name = url.pathname.split("/").pop();
+  return new Response(readable, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${name}"` } });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -38,7 +58,8 @@ export default {
           });
         }
         if (path.startsWith("/print-files/")) {
-          const res = await env.ASSETS.fetch(request);
+          let res = await env.ASSETS.fetch(request);
+          if (res.status === 404) res = (await joinedPrintFile(url, env)) || res;
           return new Response(res.body, { status: res.status, headers: { ...Object.fromEntries(res.headers), "cache-control": "private, no-store" } });
         }
         if (path === "/api/admin/orders" && method === "GET") return listOrders(env);

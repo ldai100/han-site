@@ -36,7 +36,8 @@ machine = flat("machine", "Bambu Lab X2D 0.4 nozzle")
 json.dump(machine, open(os.path.join(out, "machine.json"), "w"))
 SUPPORTS = {"enable_support": "1", "support_type": "tree(auto)", "support_on_build_plate_only": "1"}
 for name, fn, extra in [("0.20mm Standard @BBL X2D", "standard.json", {}),
-                        ("0.16mm Standard @BBL X2D", "figure.json", SUPPORTS)]:
+                        ("0.16mm Standard @BBL X2D", "figure.json", SUPPORTS),
+                        ("0.20mm Standard @BBL X2D", "figure20.json", SUPPORTS)]:   # tall figures: 0.2 mm keeps the print under a day
     d = flat("process", name)
     d.update(extra)
     json.dump(d, open(os.path.join(out, fn), "w"))
