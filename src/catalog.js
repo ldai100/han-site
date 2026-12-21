@@ -120,19 +120,20 @@ export const PRINT_DEFAULTS = {
 // - hex:      the color shown in the shop: make it look like the real spool
 // - inStock:  false hides the color from the shop (e.g. the spool ran out)
 // - material: what the spool is (PLA is easiest and safest for toys)
-// - amsSlot:  where it's loaded in the AMS, like "A1".."A4". null = not loaded; swap it in before printing.
+// - amsSlot:  where it's loaded: "A1".."A4" in the AMS, or "Ext" for the external spool (it feeds the second
+//             nozzle). null = not loaded; swap it in before printing. Last checked on the printer: 2026-12-21.
 export const COLORS = [
-  { id: "red",    name: "Red",    hex: "#ef4444", material: "PLA", inStock: true, amsSlot: null },
-  { id: "blue",   name: "Blue",   hex: "#3b82f6", material: "PLA", inStock: true, amsSlot: null },
+  { id: "red",    name: "Red",    hex: "#ef4444", material: "PLA", inStock: true, amsSlot: "A3" },
+  { id: "blue",   name: "Blue",   hex: "#3b82f6", material: "PLA", inStock: true, amsSlot: "A2" },
   { id: "green",  name: "Green",  hex: "#22c55e", material: "PLA", inStock: true, amsSlot: null },
   { id: "yellow", name: "Yellow", hex: "#facc15", material: "PLA", inStock: true, amsSlot: null },
   { id: "purple", name: "Purple", hex: "#a855f7", material: "PLA", inStock: true, amsSlot: null },
-  { id: "black",  name: "Black",  hex: "#111827", material: "PLA", inStock: true, amsSlot: null },
-  { id: "white",  name: "White",  hex: "#f9fafb", material: "PLA", inStock: true, amsSlot: null },
+  { id: "black",  name: "Black",  hex: "#111827", material: "PLA", inStock: true, amsSlot: "Ext" },
+  { id: "white",  name: "White",  hex: "#f9fafb", material: "PLA", inStock: true, amsSlot: "A1" },
   { id: "brown",  name: "Brown",  hex: "#8b5a2b", material: "PLA", inStock: true, amsSlot: null },
   { id: "gold",   name: "Gold",   hex: "#f5b82e", material: "PLA", inStock: true, amsSlot: null },
   { id: "cream",  name: "Cream",  hex: "#f3e6c8", material: "PLA", inStock: true, amsSlot: null },
-  { id: "orange", name: "Orange", hex: "#d97706", material: "PLA", inStock: true, amsSlot: null },
+  { id: "orange", name: "Orange", hex: "#d97706", material: "PLA", inStock: true, amsSlot: "A4" },
   { id: "jade",   name: "Jade Green", hex: "#065352", material: "PLA", inStock: true, amsSlot: null },
   { id: "gray",   name: "Gray",   hex: "#9ca3af", material: "PLA", inStock: true, amsSlot: null },
 ];

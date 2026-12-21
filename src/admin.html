@@ -117,7 +117,7 @@ const spoolOf = (c) => spools.find((sp) => sp.id === c.colorId) || spools.find((
 const slotWords = (c) => {
   const sp = spoolOf(c);
   if (sp && !sp.inStock) return "OUT OF STOCK";
-  return sp?.amsSlot ? `AMS slot ${sp.amsSlot}` : "not in the AMS: load it first";
+  return sp?.amsSlot === "Ext" ? "external spool" : sp?.amsSlot ? `AMS slot ${sp.amsSlot}` : "not in the AMS: load it first";
 };
 // The print jobs of an order: one per print file, with the color for each of the file's filaments.
 // For each job, amsMapping is what a Bambu printer wants when a job is sent to it: the AMS tray
@@ -363,7 +363,7 @@ function ticket(o) {
   const where = (c) => {
     const sp = spoolOf(c);
     if (sp && !sp.inStock) return el("span", { className: "warn", textContent: "out of stock" });
-    return sp?.amsSlot ? el("b", { textContent: "AMS slot " + sp.amsSlot }) : el("span", { className: "warn", textContent: "not in the AMS: load it first" });
+    return sp?.amsSlot ? el("b", { textContent: sp.amsSlot === "Ext" ? "external spool" : "AMS slot " + sp.amsSlot }) : el("span", { className: "warn", textContent: "not in the AMS: load it first" });
   };
   const colorLine = (c, lead) => el("div", {}, lead, swatch(c.hex), `${c.color} ${c.material || ""} `, where(c));
   const dl = el("dl");
